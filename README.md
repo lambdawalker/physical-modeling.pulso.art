@@ -12,6 +12,10 @@ These previews come from [the rendering example](examples/gallery.cpp) using the
 | **Cuero · [Congas](include/pulso/art/congas.hpp)** | **Dueto · [Bongos and campana](include/pulso/art/bongos.hpp)** |
 | ![Three congas with a hand striking the center head](docs/congas.png) | ![A pair of bongos beside the campana](docs/bongos.png) |
 
+**Surco · [Güiros and scrapers](include/pulso/art/scrapers.hpp)**
+
+![Ridged gourd with a wooden scraper](docs/scrapers.png)
+
 **Semilla · [Maracas and shakers](include/pulso/art/shakers.hpp)**
 
 ![Painted maracas with turned wooden handles](docs/shakers.png)
@@ -22,7 +26,7 @@ These previews come from [the rendering example](examples/gallery.cpp) using the
 
 ## Use a model in an editor
 
-Add `Art/include` to the C++ search path. Include a single family or use `#include <pulso/art.hpp>` for all five. Each family has its own namespace under `pulso::art`.
+Add `Art/include` to the C++ search path. Include a single family or use `#include <pulso/art.hpp>` for all seven. Each family has its own namespace under `pulso::art`.
 
 ```cpp
 #include <pulso/art/congas.hpp>
@@ -51,6 +55,7 @@ For shared hit testing, add `Common/include`, include `<pm/ui/triangles.hpp>` an
 | `bongos` | Slots 0 and 1 are the two drums. Slot 2 is the campana. Use `lefty` to exchange the drums and `focus` to isolate `selected`. |
 | `cowbells` | Leave `group` null for one bell. For a rack, supply an array of 1–13 poses and its actual `count`. Keep that array alive through the build. |
 | `blocks` | Uses the same rack convention. Select a solid pair, bored clave, block, polymer block, temple block or slit drum with `kind` from 0 to 5. Supply the finish and striker colors directly. Madera resolves its material catalog in its own adapter. |
+| `scrapers` | [Güiros, güiras and reco-recos](include/pulso/art/scrapers.hpp) with seven forms. Choose ridges, tines and springs. Drive position, angle and contact from 0 to 1. IDs 0, 1 and 2 select ridges, rim and tool. |
 | `shakers` | [Handheld shakers](include/pulso/art/shakers.hpp) with nine shapes, independent motion and orbit. Set each hand’s form, finish, size, age, strength and span in seconds. IDs 0 and 8 play the body. Add 1 for the net or base, 5 for the handle or cap. |
 | `timbales` | [Paired steel shells](include/pulso/art/timbales.hpp) with orbit, zoom, stick rebound and membrane motion. Set radius, depth and the two impacts. Set `threeD=false` for the flat player view. Hit offsets 0–5 address open, center, edge, rimshot, shell and hoop in blocks of eight. |
 
@@ -58,9 +63,9 @@ Call the rack family's `swing(pose, seconds, velocity, muted, choke)` for each s
 
 ## Independent checkouts
 
-All six instruments pin this repository at `Source/vendor/pulso/art`. Run `git submodule update --init --recursive` in an instrument checkout. Both renderers include the same model through `Source/Art.hpp`. The code compiles into the plug-in and app. No runtime asset downloads are needed.
+All seven instruments pin this repository at `Source/vendor/pulso/art`. Run `git submodule update --init --recursive` in an instrument checkout. Both renderers include the same model through `Source/Art.hpp`. The code compiles into the plug-in and app. No runtime asset downloads are needed.
 
-Run `make test check` here with a C++20 compiler and GNU Make to exercise all six families and verify that each header compiles on its own. Publish tested changes to this repository first. In each instrument that should adopt a change, fetch the Art submodule, check out the chosen commit, test the instrument and commit the updated Git link. Other instruments stay at their existing revisions.
+Run `make test check` here with a C++20 compiler and GNU Make to exercise all seven families and verify that each header compiles on its own. Publish tested changes to this repository first. In each instrument that should adopt a change, fetch the Art submodule, check out the chosen commit, test the instrument and commit the updated Git link. Other instruments stay at their existing revisions.
 
 ## Recreate the gallery
 
@@ -73,6 +78,6 @@ make gallery CPPFLAGS="-isystem $gfx/vendor/bgfx/include" \
   RUNNER="xvfb-run -a"
 ```
 
-Omit `RUNNER` on a desktop with a working display. The example writes the six PNG files under `docs/`. It builds no audio targets.
+Omit `RUNNER` on a desktop with a working display. The example writes the seven PNG files under `docs/`. It builds no audio targets.
 
 [MIT license](LICENSE)

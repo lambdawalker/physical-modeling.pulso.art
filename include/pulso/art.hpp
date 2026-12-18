@@ -5,4 +5,5 @@
 #include "art/congas.hpp"
 #include "art/cowbells.hpp"
 #include "art/shakers.hpp"
+#include "art/scrapers.hpp"
 #include "art/timbales.hpp"

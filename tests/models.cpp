@@ -85,6 +85,22 @@ int main() {
     rack<blocks::Mesh, blocks::Pose>();
     drums<congas::Mesh, congas::Pose>();
     drums<bongos::Mesh, bongos::Pose>();
+    scrapers::Mesh guiro;
+    scrapers::Pose comb;
+    for(int i=0;i<=int(scrapers::Form::Cane);++i) {
+        comb.form=scrapers::Form(i);
+        comb.tines=i+1;
+        comb.position=.1f;
+        auto tags=regions(guiro,comb);
+        assert(tags.contains(0) && tags.contains(1) && tags.contains(2));
+        auto x=guiro.triangles.back().x;
+        comb.position=.9f;
+        regions(guiro,comb);
+        assert(x!=guiro.triangles.back().x);
+    }
+    comb.threeD=false;
+    guiro.build(comb);
+    assert(guiro.ids.empty() && guiro.triangles.empty());
     shakers::Mesh hand;
     shakers::Pose pose;
     for(int i=0;i<=int(shakers::Form::Cabasa);++i) {
@@ -120,5 +136,5 @@ int main() {
     assert(pair.triangles.size()<count);
     player.threeD=false;
     assert(regions(pair,player).contains(13));
-    std::puts("All six families passed geometry and hit-region checks.");
+    std::puts("All seven families passed geometry and hit-region checks.");
 }
