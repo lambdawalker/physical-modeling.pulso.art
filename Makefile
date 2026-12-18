@@ -1,25 +1,23 @@
 # No plug-in, SDK, windowing or graphics dependencies for the default suite.
 CXX ?= c++
-PYTHON ?= python3
 WORKSPACE ?= ..
 CXXFLAGS ?= -O2
 FLAGS = -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti -Iinclude
 HEADERS = $(wildcard include/pulso/*.hpp include/pulso/art/*.hpp)
 
-.PHONY: test check sync gallery
+.PHONY: test check gallery
 test: build/models
 	./build/models
-	$(PYTHON) -B -m unittest discover -s tests -p 'test_*.py'
 
 build/models: tests/models.cpp $(HEADERS)
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(FLAGS) $(CXXFLAGS) -UNDEBUG $< -o $@
 
+# Require each public header to compile without a precompiled prefix.
 check:
-	$(PYTHON) -B tools/sync.py --workspace "$(WORKSPACE)"
-
-sync:
-	$(PYTHON) -B tools/sync.py --workspace "$(WORKSPACE)" --write
+	@set -e; for header in $(HEADERS); do \
+	  printf '#include "%s"\n' "$$header" | $(CXX) $(CPPFLAGS) $(FLAGS) $(CXXFLAGS) -x c++ -fsyntax-only -; \
+	done
 
 # Optional. Use Common and existing bgfx objects to render the catalog.
 COMMON ?= $(WORKSPACE)/Common

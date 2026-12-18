@@ -48,18 +48,9 @@ Call the rack family's `swing(pose, seconds, velocity, muted, choke)` for each s
 
 ## Independent checkouts
 
-In Pulso, edit the headers under `Art/include/pulso/art/`. The four adapters pick them up from the sibling `Art/` directory. An isolated checkout uses its own generated subset in `Source/vendor/pulso/art/`. Define `PULSO_BUNDLED_ART` to exercise that path inside the workspace. The models compile into the application or plug-in.
+Each instrument pins this repository at `Source/vendor/pulso/art`. Run `git submodule update --init --recursive` in an instrument checkout. Both renderers include the same model through `Source/Art.hpp`. The code compiles into the plug-in and app. There are no generated copies of the model or runtime asset downloads.
 
-From `Art/`, use GNU Make, a C++20 compiler and Python 3.10 or later.
-
-```sh
-make test                              # Independent geometry and sync tests
-make check                             # Compare all four snapshots without writing
-python3 tools/sync.py --write Cuero    # Refresh only Cuero
-make sync                              # Refresh all four snapshots
-```
-
-Run `make check` after refreshing. Include updated snapshots in the corresponding instrument commits for CI. The sync tool refuses to overwrite locally edited files. Use `--workspace PATH` to point it at a different directory of instrument checkouts.
+Run `make test check` here with a C++20 compiler and GNU Make to exercise all four families and verify that each header compiles on its own. Publish tested changes to this repository first. In each instrument that should adopt a change, fetch the Art submodule, check out the chosen commit, test the instrument and commit the updated Git link. Other instruments stay at their existing revisions.
 
 ## Recreate the gallery
 
