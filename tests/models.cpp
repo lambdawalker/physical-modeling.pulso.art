@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: MIT
+#include <pulso/art.hpp>
+#include <cassert>
+#include <cstdio>
+#include <set>
+
+using namespace pulso::art;
+
+template<class Mesh, class Pose>
+std::set<int> regions(Mesh& mesh, const Pose& pose) {
+    mesh.build(pose);
+    const auto& vertices = mesh.triangles;
+    assert(!vertices.empty() && vertices.size() % 3 == 0);
+    if constexpr (requires { mesh.ids; }) assert(mesh.ids.size() == vertices.size()/3);
+    for (const Vertex& v : vertices) {
+        assert(std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z));
+        assert((v.color >> 24) == 255);
+    }
+    std::set<int> ids;
+    for (std::size_t i = 0; i < vertices.size(); i += 3)
+        ids.insert(mesh.articulation(i));
+    return ids;
+}
+
+template<class Mesh, class Pose>
+void rack() {
+    Mesh mesh;
+    Pose single;
+    auto tags = regions(mesh, single);
+    assert(tags.contains(0) && tags.contains(2) && tags.contains(100));
+    swing(single, .054f, .86f, false, false);
+    assert(single.hit > 0 && single.wavePower > 0);
+    swing(single, .054f, .86f, false, true);
+    assert(single.hit == 0 && single.wavePower == 0);
+
+    Pose parts[13], camera;
+    camera.group = parts;
+    camera.count = 13;
+    for (int i = 0; i < camera.count; ++i) {
+        parts[i].body = i%2;
+        if constexpr (requires { parts[i].kind; }) parts[i].kind = i%6;
+        swing(parts[i], .06f, .92f, true, false);
+    }
+    tags = regions(mesh, camera);
+    for (int i = 0; i < camera.count; ++i) {
+        assert(tags.contains(100+i));
+        assert(tags.contains(5*i+2));
+    }
+    camera.count = 14;
+    mesh.build(camera);
+    assert(mesh.triangles.empty());
+}
+
+template<class Mesh, class Pose>
+void drums() {
+    Mesh mesh;
+    Pose camera;
+    camera.count = int(std::size(camera.drums));
+    for (auto& drum : camera.drums) {
+        drum.force = .91f;
+        drum.time = .045f;
+    }
+    auto tags = regions(mesh, camera);
+    for (int i = 0; i < camera.count; ++i) {
+        assert(tags.contains(i*12) && tags.contains(100+i));
+    }
+    const auto complete = mesh.triangles.size();
+    camera.hands = false;
+    regions(mesh, camera);
+    assert(mesh.triangles.size() < complete);
+    camera.mics = false;
+    camera.focus = true;
+    for (int i = 0; i < camera.count; ++i) {
+        camera.selected = i;
+        tags = regions(mesh, camera);
+        assert(tags.contains(i*12) && !tags.contains(100+i));
+    }
+    camera.selected = camera.count;
+    mesh.build(camera);
+    assert(mesh.triangles.empty() && mesh.ids.empty());
+}
+
+int main() {
+    rack<cowbells::Mesh, cowbells::Pose>();
+    rack<blocks::Mesh, blocks::Pose>();
+    drums<congas::Mesh, congas::Pose>();
+    drums<bongos::Mesh, bongos::Pose>();
+    std::puts("All four families passed geometry, animation and hit-region checks.");
+}
