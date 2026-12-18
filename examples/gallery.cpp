@@ -94,6 +94,10 @@ int main() {
     duo.drums[2].pos = .89f;
     if (!preview<bongos::Mesh>("docs/bongos.png", duo)) return 1;
 
+    shakers::Pose semillas;
+    semillas.zoom=1.25f;
+    if (!preview<shakers::Mesh>("docs/shakers.png", semillas)) return 1;
+
     timbales::Pose chispa;
     chispa.hits[0]={.045f,.86f,.47f,.8f,0};
     chispa.hits[1]={.085f,.75f,.95f,.5f,4};

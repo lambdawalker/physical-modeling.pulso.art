@@ -85,6 +85,26 @@ int main() {
     rack<blocks::Mesh, blocks::Pose>();
     drums<congas::Mesh, congas::Pose>();
     drums<bongos::Mesh, bongos::Pose>();
+    shakers::Mesh hand;
+    shakers::Pose pose;
+    for(int i=0;i<=int(shakers::Form::Cabasa);++i) {
+        pose.hands[0].form=pose.hands[1].form=shakers::Form(i);
+        auto hits=regions(hand,pose);
+        assert(hits.contains(0) && hits.contains(8));
+        auto x=hand.triangles.front().x;
+        pose.hands[0].age=.035f;
+        pose.hands[0].strength=.8f;
+        regions(hand,pose);
+        assert(x!=hand.triangles.front().x);
+        pose.motion=false;
+        regions(hand,pose);
+        assert(x==hand.triangles.front().x);
+        pose.motion=true;
+        pose.hands[0].age=10;
+    }
+    pose.threeD=false;
+    hand.build(pose);
+    assert(hand.triangles.empty() && hand.ids.empty());
     timbales::Mesh pair;
     const auto ids = regions(pair, timbales::Pose{});
     for (int d : {0, 8}) for (int i=0; i<6; ++i) assert(ids.contains(d+i));
@@ -100,5 +120,5 @@ int main() {
     assert(pair.triangles.size()<count);
     player.threeD=false;
     assert(regions(pair,player).contains(13));
-    std::puts("All five families passed geometry and hit-region checks.");
+    std::puts("All six families passed geometry and hit-region checks.");
 }
