@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Optional integration example. Render the four families without any plug-in code.
+// Optional integration example. Render all five families without any plug-in code.
 #include <pulso/art.hpp>
 #include <pm/ui/bgfx_renderer.hpp>
 #include <cairo/cairo.h>
@@ -93,4 +93,9 @@ int main() {
     duo.drums[2].r = .86f;
     duo.drums[2].pos = .89f;
     if (!preview<bongos::Mesh>("docs/bongos.png", duo)) return 1;
+
+    timbales::Pose chispa;
+    chispa.hits[0]={.045f,.86f,.47f,.8f,0};
+    chispa.hits[1]={.085f,.75f,.95f,.5f,4};
+    if (!preview<timbales::Mesh>("docs/timbales.png", chispa)) return 1;
 }

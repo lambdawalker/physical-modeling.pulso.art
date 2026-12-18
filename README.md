@@ -12,9 +12,13 @@ These previews come from [the rendering example](examples/gallery.cpp) using the
 | **Cuero · [Congas](include/pulso/art/congas.hpp)** | **Dueto · [Bongos and campana](include/pulso/art/bongos.hpp)** |
 | ![Three congas with a hand striking the center head](docs/congas.png) | ![A pair of bongos beside the campana](docs/bongos.png) |
 
+**Chispa · [Timbales](include/pulso/art/timbales.hpp)**
+
+![Paired timbales with a head strike and a shell stroke](docs/timbales.png)
+
 ## Use a model in an editor
 
-Add `Art/include` to the C++ search path. Include a single family or use `#include <pulso/art.hpp>` for all four. Each family has its own namespace under `pulso::art`.
+Add `Art/include` to the C++ search path. Include a single family or use `#include <pulso/art.hpp>` for all five. Each family has its own namespace under `pulso::art`.
 
 ```cpp
 #include <pulso/art/congas.hpp>
@@ -43,14 +47,15 @@ For shared hit testing, add `Common/include`, include `<pm/ui/triangles.hpp>` an
 | `bongos` | Slots 0 and 1 are the two drums. Slot 2 is the campana. Use `lefty` to exchange the drums and `focus` to isolate `selected`. |
 | `cowbells` | Leave `group` null for one bell. For a rack, supply an array of 1–13 poses and its actual `count`. Keep that array alive through the build. |
 | `blocks` | Uses the same rack convention. Select a solid pair, bored clave, block, polymer block, temple block or slit drum with `kind` from 0 to 5. Supply the finish and striker colors directly. Madera resolves its material catalog in its own adapter. |
+| `timbales` | [Paired steel shells](include/pulso/art/timbales.hpp) with orbit, zoom, stick rebound and membrane motion. Set radius, depth and the two impacts. Set `threeD=false` for the flat player view. Hit offsets 0–5 address open, center, edge, rimshot, shell and hoop in blocks of eight. |
 
 Call the rack family's `swing(pose, seconds, velocity, muted, choke)` for each struck part before building. [Rack geometry](include/pulso/art/rack.hpp) shares strike motion, tubing and hit regions. [Hand drum geometry](include/pulso/art/hand_drum.hpp) shares lighting, projection, fingers and palm motion. The instrument owns its parameter mapping, sound model and audio timing.
 
 ## Independent checkouts
 
-Each instrument pins this repository at `Source/vendor/pulso/art`. Run `git submodule update --init --recursive` in an instrument checkout. Both renderers include the same model through `Source/Art.hpp`. The code compiles into the plug-in and app. There are no generated copies of the model or runtime asset downloads.
+All five instruments pin this repository at `Source/vendor/pulso/art`. Run `git submodule update --init --recursive` in an instrument checkout. Both renderers include the same model through `Source/Art.hpp`. The code compiles into the plug-in and app. No runtime asset downloads are needed.
 
-Run `make test check` here with a C++20 compiler and GNU Make to exercise all four families and verify that each header compiles on its own. Publish tested changes to this repository first. In each instrument that should adopt a change, fetch the Art submodule, check out the chosen commit, test the instrument and commit the updated Git link. Other instruments stay at their existing revisions.
+Run `make test check` here with a C++20 compiler and GNU Make to exercise all five families and verify that each header compiles on its own. Publish tested changes to this repository first. In each instrument that should adopt a change, fetch the Art submodule, check out the chosen commit, test the instrument and commit the updated Git link. Other instruments stay at their existing revisions.
 
 ## Recreate the gallery
 
@@ -63,6 +68,6 @@ make gallery CPPFLAGS="-isystem $gfx/vendor/bgfx/include" \
   RUNNER="xvfb-run -a"
 ```
 
-Omit `RUNNER` on a desktop with a working display. The example writes the four PNG files under `docs/`. It builds no audio targets.
+Omit `RUNNER` on a desktop with a working display. The example writes the five PNG files under `docs/`. It builds no audio targets.
 
 [MIT license](LICENSE)

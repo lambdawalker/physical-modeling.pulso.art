@@ -85,5 +85,20 @@ int main() {
     rack<blocks::Mesh, blocks::Pose>();
     drums<congas::Mesh, congas::Pose>();
     drums<bongos::Mesh, bongos::Pose>();
-    std::puts("All four families passed geometry, animation and hit-region checks.");
+    timbales::Mesh pair;
+    const auto ids = regions(pair, timbales::Pose{});
+    for (int d : {0, 8}) for (int i=0; i<6; ++i) assert(ids.contains(d+i));
+    timbales::Pose player;
+    player.hits[0]={.041f,.87f,.5f,.8f,0};
+    player.hits[1]={.09f,1,.95f,.5f,4};
+    regions(pair,player);
+    const auto count=pair.triangles.size();
+    player.sticks=false;
+    player.vibrate=false;
+    player.yaw=1.36f;
+    regions(pair,player);
+    assert(pair.triangles.size()<count);
+    player.threeD=false;
+    assert(regions(pair,player).contains(13));
+    std::puts("All five families passed geometry and hit-region checks.");
 }
