@@ -44,6 +44,9 @@ jobs:
             v1.1.0) test "$TARGET" = 'bf2be3533700ec0c02fe5fc92a7d1429d90b154c' ;;
           esac
           git checkout --detach "$TARGET"
+          if [[ -f VERSION ]]; then
+            test "$TAG" = "v$(cat VERSION)"
+          fi
           make test check
 
   tag:
