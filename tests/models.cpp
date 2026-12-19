@@ -108,6 +108,37 @@ void drums() {
 int main() {
     rack<cowbells::Mesh, cowbells::Pose>();
     rack<blocks::Mesh, blocks::Pose>();
+    {
+        blocks::Mesh mesh;
+        blocks::Pose p,slots[6];
+        for(int i=0;i<6;i++)slots[i].kind=i;
+        p.group=slots;p.count=6;
+        mesh.capture=true;
+        mesh.build(p);
+        std::set<int> seen;
+        blocks::Target t;
+        for(auto& patch:mesh.patches)for(int i:{0,3}){
+            int part=mesh.locate(patch.first+i,.25f,.50f,t);
+            assert(part==patch.part&&t.enabled&&t.x>=0&&t.x<=1&&t.y>=0&&t.y<=1);
+            seen.insert(part);
+        }
+        assert(seen.size()==6);
+        for(auto& slot:slots){
+            slot.preview={true,.2f,.7f};slot.impact={true,.77f,.95f};
+            mesh.build(slot);
+            assert(!mesh.patches.empty()&&mesh.locate(0,0,0,t)==-1);
+            assert(mesh.locate(mesh.micBegin,0,0,t)==-1);
+            if(slot.kind<=1){
+                auto a=mesh.site({true,.2f,0}),b=mesh.site({true,.2f,1});
+                assert(std::abs(a.center.z-b.center.z)<.00001f);
+                assert(a.normal.y<-.99f&&mesh.site({true,.2f,.5f}).normal.y>.99f);
+            }
+            mesh.capture=false;
+            regions(mesh,slot);
+            assert(mesh.patches.empty());
+            mesh.capture=true;
+        }
+    }
     drums<congas::Mesh, congas::Pose>();
     drums<bongos::Mesh, bongos::Pose>();
     scrapers::Mesh guiro;
