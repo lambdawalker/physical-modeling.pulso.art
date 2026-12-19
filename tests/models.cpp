@@ -154,6 +154,31 @@ int main() {
         regions(guiro,comb);
         assert(x!=guiro.triangles.back().x);
     }
+    for(auto form:{scrapers::Form::Gourd,scrapers::Form::Slim}) {
+        scrapers::Pose p;
+        p.form=form; p.surface=true; p.tines=5; p.contact=1; p.side=.5f;
+        p.pathSize=2; p.path[0]={.1f,-.7f}; p.path[1]={.7f,.5f};
+        p.load={0,0,.5f,1,1}; p.lean=1;
+        for(float yaw:{-.8f,.34f,1.9f}) {
+            p.yaw=yaw;
+            regions(guiro,p);
+            assert(guiro.bodyEnd>0 && guiro.bodyEnd<guiro.triangles.size());
+            for(float x:{0.f,.2f,.75f,1.f}) for(float y:{-1.f,0.f,.55f,1.f}) {
+                auto a=guiro.face({x,y}),b=guiro.unproject(guiro.project({x,y}));
+                assert(std::abs(a.x-b.x)+std::abs(a.y-b.y)+std::abs(a.z-b.z)<.001f);
+            }
+            scrapers::Point hit;
+            assert(!guiro.locate(guiro.bodyEnd,0,0,hit));
+            bool front=false,back=false,rim=false;
+            for(std::size_t i=0;i<guiro.bodyEnd;i+=3) {
+                bool ok=guiro.locate(i,.2f,.3f,hit);
+                if(guiro.articulation(i)==1) {assert(!ok);rim=true;}
+                else if(!ok) back=true;
+                else {front=true;assert(hit.along>=0 && hit.along<=1 && std::abs(hit.side)<=1);}
+            }
+            assert(front && back && rim);
+        }
+    }
     comb.form=scrapers::Form::Steel;
     comb.ribbed=true;
     regions(guiro,comb);
