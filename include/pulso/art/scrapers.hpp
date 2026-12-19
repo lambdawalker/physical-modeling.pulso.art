@@ -4,12 +4,21 @@
 
 namespace pulso::art::scrapers {
 enum class Form { Gourd, Slim, Steel, Resin, Fish, Spring, Cane };
+// The working band runs from mouth to tail. Side is signed, positive
+// toward the upper shoulder when viewed from the front.
+struct Point {float along=.5f,side=0;};
+inline constexpr float shoulder=1.03f;
 struct Pose {
     Form form=Form::Gourd;
     float yaw=.34f,pitch=.10f,zoom=1,position=.42f,contact=0,angle=.5f;
     int ridges=22,tines=1,springs=3;
     unsigned finish=0xeaa243;
     bool threeD=true,motion=true,ribbed=false;
+    bool surface=false;
+    float side=0,lean=0;                 // -1 .. 1
+    std::array<float,10> load{};          // 0 lifted, 1 or above firmly seated
+    std::array<Point,24> path{};
+    int pathSize=0;
     void resetView() {yaw=.34f; pitch=.10f; zoom=1;}
 };
 
@@ -198,6 +207,45 @@ struct Mesh : detail::HandDrumMesh {
             }
         }
     }
+    // Exclude the moving tool and trace when dragging through them.
+    std::size_t bodyEnd=0;
+    static V normal(float side) {
+        float t=side*shoulder;
+        return {0,sinf(t),cosf(t)};
+    }
+    V face(Point pt,float height=0) const {
+        float x=(std::clamp(pt.along,0.f,1.f)-.5f)*312;
+        return V{x,bend(x),0}+normal(pt.side)*(radius(x)+height);
+    }
+    Vertex project(Point pt) const {
+        return node(face(pt),normal(pt.side),0);
+    }
+    // Invert node() and view() on the three original vertices. A single
+    // screen x coordinate cannot locate the rake on a rotated gourd.
+    V unproject(Vertex a) const {
+        float z=(.5f-a.z)/.00146f, k=(1-.00049f*z)/scale;
+        float u=a.x*k,v=a.y*k+11;
+        float x=(u+v*slope)/(1+slope*slope), y=v-x*slope;
+        float w=z*cp-y*sp;
+        return {x*ca-w*sa,y*cp+z*sp,x*sa+w*ca};
+    }
+    bool locate(std::size_t first,float u,float v,Point& out,bool clampSide=false) const {
+        if(first>=bodyEnd || first%3 || articulation(first)!=0) return false;
+        V a=unproject(triangles[first]),b=unproject(triangles[first+1]),c=unproject(triangles[first+2]);
+        V p=a*(1-u-v)+b*u+c*v;
+        float y=atan2f(p.y-bend(p.x),p.z)/shoulder;
+        if(p.z<=0 || (!clampSide && std::abs(y)>1.02f)) return false;
+        out={std::clamp(.5f+p.x/312,0.f,1.f),std::clamp(y,-1.f,1.f)};
+        return true;
+    }
+    void trace(const Pose& d) {
+        tag=2;
+        for(int i=1;i<std::clamp(d.pathSize,0,int(d.path.size()));++i) {
+            V a=face(d.path[i-1],2.2f),b=face(d.path[i],2.2f);
+            float width=.65f+1.15f*i/d.pathSize;
+            rod(a,b,width,width,0x63ffda,.12f,6);
+        }
+    }
     void tool(const Pose& d) {
         tag=2;
         float u=d.motion?std::clamp(d.position,0.f,1.f):.42f;
@@ -206,16 +254,39 @@ struct Mesh : detail::HandDrumMesh {
         int count=std::clamp(d.tines,1,10);
         V start={x,bend(x),z+1+14*std::max(0.f,1-6*force)};
         V dir=V{.86f-.5f*d.angle,.61f,.30f+.48f*d.angle}.unit();
+        bool playing=d.surface && d.motion;
+        float side=playing?std::clamp(d.side,-1.f,1.f):0;
+        V n=normal(side), across={0,n.z,-n.y};
+        float hover=14*std::max(0.f,1-6*force);
+        if(playing) {
+            start=face({u,side},1.6f+hover);
+            dir=(V{dir.x,0,0}+across*dir.y+n*dir.z).unit();
+        }
         auto shaft=[&](float a,float b,float r,float h,unsigned c,float shine=.26f) {
             rod(start+dir*a,start+dir*b,r,h,c,shine,16);
         };
         if(count==1) {
+            if(playing && force>0) rod(start,start+dir*3,3.7f,3.7f,0x60ffd1);
             shaft(0,5,.1f,4,0xb97035);shaft(5,79,4,6,0xffce89);
         } else {
             for(int j=0;j<count;++j) {
                 float y=(j/(count-1.f)-.5f)*53;
                 V a=start+V{0,y,-y*y*.005f},b=start+dir*65+V{0,y*.31f,0};
-                rod(a,b,1.23f,1.38f,0xd1deeb,.94f,6);
+                unsigned tint=0xd1deeb;
+                if(playing) {
+                    float t=2.f*j/(count-1)-1;
+                    float roll=std::clamp(d.lean,-1.f,1.f);
+                    float w=std::clamp(d.load[j],0.f,1.f);
+                    float lift=std::max(0.f,std::abs(roll)-t*roll-1.15f)*17;
+                    a=face({u,side+.36f*t},1.65f+hover+lift);
+                    b=start+dir*65+across*(9*t)-n*(roll*t*10);
+                    tint=w>0?0xd1deeb:0x6a7479;
+                    if(force>0 && w>0) {
+                        float r=1.4f+1.55f*w;
+                        rod(a,a+(b-a)*.08f,r,r,0x60ffd1,.14f,8);
+                    }
+                }
+                rod(a,b,1.23f,1.38f,tint,.94f,6);
                 rod(b,start+dir*79,1.38f,1.38f,0xc7d7e0,.94f,6);
             }
         }
@@ -225,7 +296,7 @@ struct Mesh : detail::HandDrumMesh {
         shaft(155,161,11,8,0xe8a35b);shaft(161,162,8,0,0x753423);
     }
     void build(const Pose& d) {
-        triangles.clear();ids.clear();
+        triangles.clear();ids.clear();bodyEnd=0;
         if(!d.threeD) return;
         form=d.form;finish=d.finish;metal=form==Form::Steel;
         ca=cosf(d.yaw);sa=sinf(d.yaw);cp=cosf(d.pitch);sp=sinf(d.pitch);
@@ -233,6 +304,8 @@ struct Mesh : detail::HandDrumMesh {
         int n=std::clamp(d.ridges,4,128);
         if(form==Form::Spring) springs(std::clamp(d.springs,2,5),n);
         else body(n,d.ribbed);
+        bodyEnd=triangles.size();
+        if(d.surface && d.motion) trace(d);
         tool(d);
     }
 };
