@@ -1,6 +1,10 @@
 # Pulso Art
 
+[Open the Art guide](https://lambdawalker.github.io/physical-modeling.pulso.art/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
+
 Header-only C++20 models for percussion editors. A pose describes the instrument, camera and current strike. Each mesh generates the projected triangles and hit regions for that frame. The headers use only the standard library, so a caller can use them with a CPU canvas, bgfx or its own renderer.
+
+[Microphone directivity](#microphone-directivity) · [Compare the seven instruments](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/instruments.md) · [Model + I/O](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/main/docs/Modeling.md)
 
 ## Gallery
 
@@ -82,11 +86,27 @@ Omit `RUNNER` on a desktop with a working display. The example writes the seven 
 
 [MIT license](LICENSE)
 
-### Microphone directivity
+## Microphone directivity
 
-Set an active pickup's `pattern` to 1 for omnidirectional, 2 for cardioid, 3 for supercardioid or 4 for figure eight. Zero hides the overlay. Amber marks A, teal marks B and lavender marks reverse polarity. The lobe follows the capsule aim. Its radius represents relative amplitude, independent of the distance scale of the instrument.
+In any of the seven instruments, open **Model + I/O → Outputs** and enable **Pickup 3D**. Apply **Live stage** to see both microphones, then choose Mic B in **Mic + FX → Mics**. Set Figure 8 and orbit the camera. The two lobes stay aligned with the capsule. Change its azimuth to move the pickup itself. Turning the camera alone leaves the sound unchanged.
+
+| `PickupPose.pattern` | Shape | What to check |
+| --- | --- | --- |
+| 0 | Hidden | The capsule can stay visible while its overlay is off. |
+| 1 | Omni | Uniform radius in every direction. Classic A uses this visual reference. |
+| 2 | Cardioid | A front lobe with a rear null. |
+| 3 | Supercardioid | A narrower front lobe and a small reversed rear lobe. |
+| 4 | Figure 8 | Two equal lobes of opposite polarity and a null at the sides. |
+
+**Read the colors.** Amber identifies A, teal identifies B and lavender marks a region of reversed polarity. Radius represents relative amplitude. It cannot predict room reflections, blockage or an absolute recording level.
+
+### Renderer contract
+
+[`pickupLobe`](include/pulso/art/geometry.hpp) evaluates `1 − k + k cos(θ)` from the capsule front (`−axis`). The coefficients are 0, 0.5, 0.63 and 1 for the four visible patterns. Use the magnitude for radius and the sign for color. The Common [panel](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/main/include/pm/ui/studio.hpp) maps a disabled visualization or an inactive B pattern to zero. Art draws the pose. The instrument and Common calculate the sound.
 
 Render triangles with alpha 48 in a second blended pass with depth testing, without writing depth or updating the picking buffer. The remaining mesh stays opaque. The Common CPU and bgfx renderers implement both passes.
+
+Run `make test check` from the Art root. The [model tests](tests/models.cpp) exercise both capsules and the four patterns. In a running editor, also drag the execution point through a visible lobe. The surface must remain selectable and the variation area must follow the surface. Check this in both a bgfx instrument such as Cuero and a CPU-rendered instrument such as Chispa.
 
 ## Version tags
 
