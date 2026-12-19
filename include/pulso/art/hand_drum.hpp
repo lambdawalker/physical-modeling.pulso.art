@@ -20,15 +20,20 @@ struct HandDrumMesh {
     void patch(int part,int area,UV a,UV b,UV c,UV d){
         if(capture)patches.push_back({triangles.size(),part,area,{a,b,c,d}});
     }
+    // Once a caller has the patch, interpolation is constant time. The
+    // same perspective correction serves individual picks and UV overlays.
+    ContactPoint sample(const Patch& p,std::size_t first,float u,float v)const{
+        int b=first==p.first?1:2;
+        auto a=p.uv[0],q=p.uv[b],r=p.uv[b+1];
+        // Undo perspective before interpolating the local coordinates.
+        auto w=[&](int i){return 1.f/(1.f-.037f*(.5f-triangles[first+i].z)/.081f);};
+        float x=(1-u-v)*w(0),y=u*w(1),z=v*w(2);
+        return {p.area,(x*a.x+y*q.x+z*r.x)/(x+y+z),(x*a.y+y*q.y+z*r.y)/(x+y+z)};
+    }
     int locate(std::size_t first,float u,float v,ContactPoint& out)const{
         for(auto& p:patches){
             if(first!=p.first&&first!=p.first+3)continue;
-            int b=first==p.first?1:2;
-            auto a=p.uv[0],q=p.uv[b],r=p.uv[b+1];
-            // Undo perspective before interpolating the local coordinates.
-            auto w=[&](int i){return 1.f/(1.f-.037f*(.5f-triangles[first+i].z)/.081f);};
-            float x=(1-u-v)*w(0),y=u*w(1),z=v*w(2);
-            out={p.area,(x*a.x+y*q.x+z*r.x)/(x+y+z),(x*a.y+y*q.y+z*r.y)/(x+y+z)};
+            out=sample(p,first,u,v);
             return p.part;
         }
         return -1;
