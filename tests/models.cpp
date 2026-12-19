@@ -98,6 +98,9 @@ int main() {
         regions(guiro,comb);
         assert(x!=guiro.triangles.back().x);
     }
+    comb.form=scrapers::Form::Steel;
+    comb.ribbed=true;
+    regions(guiro,comb);
     comb.threeD=false;
     guiro.build(comb);
     assert(guiro.ids.empty() && guiro.triangles.empty());

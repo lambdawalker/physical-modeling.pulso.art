@@ -9,7 +9,7 @@ struct Pose {
     float yaw=.34f,pitch=.10f,zoom=1,position=.42f,contact=0,angle=.5f;
     int ridges=22,tines=1,springs=3;
     unsigned finish=0xeaa243;
-    bool threeD=true,motion=true;
+    bool threeD=true,motion=true,ribbed=false;
     void resetView() {yaw=.34f; pitch=.10f; zoom=1;}
 };
 
@@ -102,11 +102,11 @@ struct Mesh : detail::HandDrumMesh {
             diamond(4,.079f,0xd25429,2.6f);
         }
     }
-    void body(int count) {
+    void body(int count,bool ribbed) {
         tag=0;
         for(int k=0;k<count;++k) {
             float u=-156+312.f*k/count,w=312.f/count;
-            if(metal) {
+            if(metal && !ribbed) {
                 // Staggered upset steel teeth.
                 for(int j=0;j<40;++j) {
                     auto surface=[&](float t,float x,float r,float shade) {
@@ -122,7 +122,7 @@ struct Mesh : detail::HandDrumMesh {
                 float depth=std::min(3.5f,.24f*w);
                 auto ridge=[&](float a,float b,float left,float right,float l) {
                     float x=u+a*w,y=u+b*w;
-                    sleeve(x,y,radius(x)+left*depth,radius(y)+right*depth,finish,l,.18f,32);
+                    sleeve(x,y,radius(x)+left*depth,radius(y)+right*depth,finish,l,metal?.82f:.18f,32);
                 };
                 ridge(0,.17f,-1,.06f,.67f);
                 ridge(.17f,.37f,.06f,.29f,1.09f);
@@ -232,7 +232,7 @@ struct Mesh : detail::HandDrumMesh {
         scale=d.zoom*(metal?.91f:1);slope=-.073f;
         int n=std::clamp(d.ridges,4,128);
         if(form==Form::Spring) springs(std::clamp(d.springs,2,5),n);
-        else body(n);
+        else body(n,d.ribbed);
         tool(d);
     }
 };
