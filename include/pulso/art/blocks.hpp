@@ -26,7 +26,7 @@ struct Pose {
     float hand=50,length=1,width=1,depth=1,diameter=1,thickness=1,wear=0,scuff=0;
     static constexpr float initialYaw=-.28f,initialPitch=.41f;
     float yaw=initialYaw, pitch=initialPitch, zoom=1.f, hit=0, position=.27f, angle=0;
-    void resetView(){yaw=initialYaw;pitch=initialPitch;zoom=1.f;}
+    void resetView(){pan={};yaw=initialYaw;pitch=initialPitch;zoom=1.f;}
     bool vibrate=true;
     float waveAge=0,wavePower=0,ringEnergy=0;
     float pitchRatio=1,decayRatio=1;
@@ -41,6 +41,8 @@ struct Pose {
     }
     float lip=0,slide=0,aperture=.5f;
     bool body=false,bloom=false;
+    Pan pan{};
+    PickupPose pickup[2]{};
 };
 
 inline void swing(Pose& p,float t,float velocity,bool muted,bool choke){
@@ -80,6 +82,10 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
     }
     static constexpr float micRail=-1.67f;
     void build(Pose p){
+        projectFrame(p);
+        p.pan.apply(triangles);
+    }
+    void projectFrame(Pose p){
         patches.clear();part=p.selected;
         triangles.clear();rack=p.group!=nullptr;offsetX=offsetY=0;
         if(!rack){single(p);return;}
@@ -120,6 +126,10 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
     }
     void microphone(){
         micBegin=triangles.size();
+        capsuleMesh(pose.pickup[0]);
+        if(pose.pickup[1].active)capsuleMesh(pose.pickup[1]);
+    }
+    void capsuleMesh(const PickupPose& mic){
         // Offset the capsule toward the player, below the opening and
         // outside the striking path. Compress long distances for display.
         Vec target{-.14f,-.12f,pose.width*.74f};
@@ -131,6 +141,11 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
         Vec normal=axis.cross(across);
         float distance=(pose.exploded?.72f:.29f)+.245f*logf(pose.micDistance/3.f);
         Vec capsule=target+radial*distance;
+        int model=pose.mic;
+        if(mic.active){
+            capsule=mic.position;axis=mic.axis;across=mic.across;
+            normal=axis.cross(across);model=mic.model;
+        }
         if(rack){
             Vec clip=capsule+axis*.48f;
             float mount=micRail-offsetY;
@@ -166,7 +181,7 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
                 float f=i*6.2831853f/sides;
                 float u=cosf(f),v=sinf(f);
                 Vec outward=across*u+normal*v;
-                Vec pos=capsule+axis*q.t+outward*(q.r*(pose.mic==2?.74f:pose.mic==3?1.16f:1.f));
+                Vec pos=capsule+axis*q.t+outward*(q.r*(model==2?.74f:model==3?1.16f:1.f));
                 Vertex result=point(pos.x,pos.y,pos.z,0,0,0,3);
                 Vec n=axis*axial+outward*radial;
                 float nx=n.x,ny=n.y,nz=n.z;

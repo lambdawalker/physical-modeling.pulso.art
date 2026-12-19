@@ -5,6 +5,7 @@
 
 namespace pulso::art::bongos {
 struct Instrument {
+    PickupPose pickup[2]{};
     float r=1,h=5,belly=1.15,force=0,time=10,pos=.6,tilt=.25,dist=20,axis=20;
     float hz=249,decay=.62,pressure=0,cup=.45,span=.5;
     unsigned rgb=0xdf8836;
@@ -19,7 +20,8 @@ struct Pose {
     int count=3,selected=0,mode=0;
     float yaw=-.08f,pitch=.575f,zoom=1;
     bool vibrate=true,focus=false,hands=true,mics=true;
-    void resetView(){yaw=-.08f;pitch=.575f;zoom=1;}
+    void resetView(){pan={};yaw=-.08f;pitch=.575f;zoom=1;}
+    Pan pan{};
 };
 
 struct Mesh : detail::HandDrumMesh {
@@ -35,15 +37,22 @@ struct Mesh : detail::HandDrumMesh {
         }
     }
     void mic(const Instrument& d,int index,V foot,V aim){
+        for(auto& m:d.pickup)if(m.active||&m==d.pickup)pickup(m,d,index,foot,aim);
+    }
+    void pickup(const PickupPose& m,const Instrument& d,int index,V foot,V aim){
         tag=100+index;
         float tilt=d.axis*.0174533f;
         V head=aim+V{0,.12f+.013f*d.dist,-.006f*d.dist};
         V top=head+V{0,.46f*cosf(tilt),-.46f*sinf(tilt)};
+        if(m.active){
+            head=m.position+V{0,index==2?0.f:-.5f*d.h,0};
+            top=head+m.axis*.46f;
+        }
         V axis=top-head;
         tube(foot,top,.024f,.025f,0xc3c6c8);
         tube(foot,foot+V{0,.13f,0},.08f,.075f,0x1a252a);
         tube(top,head,.069f,.09f,0x242933,12,.16f);
-        tube(head,head-axis*.35f,.10f,.095f,d.mic==1?0xd3a668:0x8a939b,16,.42f);
+        tube(head,head-axis*.35f,.10f,.095f,(&m!=d.pickup?0x56dfc4:d.mic==1?0xd3a668:0x8a939b),16,.42f);
         tube(head-axis*.35f,head-axis*.42f,.095f,.003f,0x202427);
         tube(top,top+axis*.06f,.07f,.004f,0x111820);
         tube(top-axis*.6f,top-axis*.64f,.089f,.089f,0x57b3dc,12,.2f);
@@ -294,6 +303,10 @@ struct Mesh : detail::HandDrumMesh {
         if(view.mics)mic(d,2,{wide*.52f,.21f,-.60f},{wide*.55f,.58f,-.15f});
     }
     void build(const Pose& p){
+        projectFrame(p);
+        p.pan.apply(triangles);
+    }
+    void projectFrame(const Pose& p){
         triangles.clear();ids.clear();patches.clear();
         if(p.focus && (p.selected<0 || p.selected>=int(std::size(p.drums))))return;
         ca=cosf(p.yaw);sa=sinf(p.yaw);cp=cosf(p.pitch);sp=sinf(p.pitch);fit=1;

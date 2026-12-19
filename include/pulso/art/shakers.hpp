@@ -14,12 +14,14 @@ struct Pose {
     Rattle hands[2]{};
     float yaw=0,pitch=.14f,zoom=1;
     bool threeD=true,motion=true;
-    void resetView() {yaw=0; pitch=.14f; zoom=1;}
+    void resetView() {pan={};yaw=0; pitch=.14f; zoom=1;}
     Pose() {
         hands[1].size=.93f;
         hands[1].finish=0x23ad9b;
         hands[1].band=0xb94427;
     }
+    Pan pan{};
+    PickupPose pickup[2]{};
 };
 
 // A point on a turned surface is shaded in camera space, then projected.
@@ -209,11 +211,21 @@ struct Mesh : detail::HandDrumMesh {
             wire(p(i),p(i+1),6,d.finish,9);
         }
     }
-    void build(const Pose& pose) {
+    void build(const Pose& pose){
+        projectFrame(pose);
+        if(pose.threeD)pose.pan.apply(triangles);
+    }
+    void projectFrame(const Pose& pose){
         triangles.clear(); ids.clear();
         if(!pose.threeD) return;
         cp=cosf(pose.pitch); sp=sinf(pose.pitch);
         yawC=cosf(pose.yaw); yawS=sinf(pose.yaw);
+        tag=-1;leanC=twistC=1;leanS=twistS=centerX=centerY=0;
+        scale=pose.zoom;
+        for(auto& m:pose.pickup)if(m.active){
+            wire(m.position,m.position+m.axis*42.f,7,0x3f494e,12);
+            wire(m.position-m.axis*10.f,m.position,9,&m==pose.pickup?0xfbb168:0x56dfc4,12);
+        }
         for(int h=0;h<2;++h) {
             base=tag=h*8;
             auto& d=pose.hands[h];

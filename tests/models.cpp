@@ -105,7 +105,54 @@ void drums() {
     assert(mesh.triangles.empty() && mesh.ids.empty());
 }
 
+template<class Mesh,class Pose>
+void checkPan(){
+    Mesh m;
+    Pose p;
+    m.build(p);
+    auto v=m.triangles;
+    assert(!v.empty());
+    p.pan={23,-11};
+    m.build(p);
+    assert(m.triangles.size()==v.size());
+    for(std::size_t j=0;j<v.size();++j){
+        auto t=m.triangles[j];
+        assert(std::abs(t.x-v[j].x-23)<.001f&&std::abs(t.y-v[j].y+11)<.001f&&t.z==v[j].z);
+    }
+    p.resetView();
+    assert(!p.pan.x&&!p.pan.y);
+}
+template<class Mesh,class Pose>
+void checkMics(float offset){
+    Mesh mesh;Pose p;
+    auto& pair=[](Pose& camera)->auto&{
+        if constexpr(requires{camera.pickup;})return camera.pickup;
+        else return camera.drums[0].pickup;
+    }(p);
+    regions(mesh,p);
+    auto initial=mesh.triangles.size();
+    pair[0]={true,{0,offset,0},{0,1,0},{1,0,0},1};
+    pair[1]={true,{0,0,offset},{0,0,1},{1,0,0},2};
+    regions(mesh,p);
+    assert(mesh.triangles.size()>initial);
+}
+
 int main() {
+    checkMics<cowbells::Mesh,cowbells::Pose>(1);
+    checkMics<blocks::Mesh,blocks::Pose>(1);
+    checkMics<congas::Mesh,congas::Pose>(2);
+    checkMics<bongos::Mesh,bongos::Pose>(2);
+    checkMics<timbales::Mesh,timbales::Pose>(1);
+    checkMics<shakers::Mesh,shakers::Pose>(90);
+    checkMics<scrapers::Mesh,scrapers::Pose>(90);
+    checkPan<congas::Mesh,congas::Pose>();
+    checkPan<bongos::Mesh,bongos::Pose>();
+    checkPan<cowbells::Mesh,cowbells::Pose>();
+    checkPan<blocks::Mesh,blocks::Pose>();
+    checkPan<timbales::Mesh,timbales::Pose>();
+    checkPan<shakers::Mesh,shakers::Pose>();
+    checkPan<scrapers::Mesh,scrapers::Pose>();
+
     rack<cowbells::Mesh, cowbells::Pose>();
     rack<blocks::Mesh, blocks::Pose>();
     {

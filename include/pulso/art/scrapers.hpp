@@ -19,12 +19,15 @@ struct Pose {
     std::array<float,10> load{};          // 0 lifted, 1 or above firmly seated
     std::array<Point,24> path{};
     int pathSize=0;
-    void resetView() {yaw=.34f; pitch=.10f; zoom=1;}
+    void resetView() {pan={};yaw=.34f; pitch=.10f; zoom=1;}
+    Pan pan{};
+    PickupPose pickup[2]{};
 };
 
 // The body is turned about X. The mouth is at -X, the tail at +X.
 // Tag 0 is the ridged surface, 1 the rim, 2 the scraper.
 struct Mesh : detail::HandDrumMesh {
+    Pan pan{};
     Form form{};
     unsigned finish=0;
     float slope=0;
@@ -46,7 +49,7 @@ struct Mesh : detail::HandDrumMesh {
             lum=.70f+.17f*sinf(u*7)+.095f*cosf(u*18)+.13f*n.y;
             shine+=.66f*expf(-145*(u+.51f)*(u+.51f));
         }
-        return {p.x*k,(p.y-11)*k,.5f-p.z*.00146f,color(rgb,lum*grain,gloss*137*shine)};
+        return {pan.x+p.x*k,pan.y+(p.y-11)*k,.5f-p.z*.00146f,color(rgb,lum*grain,gloss*137*shine)};
     }
     void rod(V a,V b,float r,float end,unsigned rgb,float gloss=.24f,int sides=12) {
         V dir=(b-a).unit(),u=dir.cross(std::abs(dir.y)>.9f?V{1,0,0}:V{0,1,0}).unit();
@@ -224,7 +227,7 @@ struct Mesh : detail::HandDrumMesh {
     // screen x coordinate cannot locate the rake on a rotated gourd.
     V unproject(Vertex a) const {
         float z=(.5f-a.z)/.00146f, k=(1-.00049f*z)/scale;
-        float u=a.x*k,v=a.y*k+11;
+        float u=(a.x-pan.x)*k,v=(a.y-pan.y)*k+11;
         float x=(u+v*slope)/(1+slope*slope), y=v-x*slope;
         float w=z*cp-y*sp;
         return {x*ca-w*sa,y*cp+z*sp,x*sa+w*ca};
@@ -298,7 +301,7 @@ struct Mesh : detail::HandDrumMesh {
     void build(const Pose& d) {
         triangles.clear();ids.clear();bodyEnd=0;
         if(!d.threeD) return;
-        form=d.form;finish=d.finish;metal=form==Form::Steel;
+        pan=d.pan;form=d.form;finish=d.finish;metal=form==Form::Steel;
         ca=cosf(d.yaw);sa=sinf(d.yaw);cp=cosf(d.pitch);sp=sinf(d.pitch);
         scale=d.zoom*(metal?.91f:1);slope=-.073f;
         int n=std::clamp(d.ridges,4,128);
@@ -307,6 +310,11 @@ struct Mesh : detail::HandDrumMesh {
         bodyEnd=triangles.size();
         if(d.surface && d.motion) trace(d);
         tool(d);
+        tag=-1;
+        for(auto& m:d.pickup)if(m.active){
+            rod(m.position+m.axis*44.f,m.position,6,9,0x303941);
+            rod(m.position,m.position-m.axis*11.f,10,8,&m==d.pickup?0xfbb168:0x56dfc4);
+        }
     }
 };
 } // namespace pulso::art::scrapers
