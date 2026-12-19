@@ -24,6 +24,7 @@ struct Pose {
     void resetView() {pan={}; yaw=-.09f; pitch=.53f; zoom=1; }
     Drum drums[2]={{-142,41,134,99},{144,41,125,99}};
     Pan pan{};
+    PickupPose pickup[2]{};
 };
 struct Mesh : detail::HandDrumMesh {
     void flat(const Pose& pose) {
@@ -274,6 +275,11 @@ struct Mesh : detail::HandDrumMesh {
         tube({0,-.52f,0},{0,-.38f,0},.094f,.094f,0x40535c,12);
         tube({-.28f,.095f,0},{.28f,.095f,0},.077f,.077f,0x879da3,12);
         tube({0,.16f,0},{0,.225f,0},.09f,.026f,0xbcc8cc,12);
+        for(auto& m:p.pickup)if(m.active){
+            V a=m.position,b=a+m.axis*.46f;
+            tube(b,a,.065f,.09f,0x242933);
+            tube(a,a-m.axis*.11f,.10f,.075f,&m==p.pickup?0xfbb168:0x56dfc4);
+        }
         for (int d=0;d<2;++d) instrument(p,d,p.drums[d].radius/132.f,height);
     }
 };

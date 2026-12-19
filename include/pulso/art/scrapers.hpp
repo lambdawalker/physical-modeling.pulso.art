@@ -21,6 +21,7 @@ struct Pose {
     int pathSize=0;
     void resetView() {pan={};yaw=.34f; pitch=.10f; zoom=1;}
     Pan pan{};
+    PickupPose pickup[2]{};
 };
 
 // The body is turned about X. The mouth is at -X, the tail at +X.
@@ -309,6 +310,11 @@ struct Mesh : detail::HandDrumMesh {
         bodyEnd=triangles.size();
         if(d.surface && d.motion) trace(d);
         tool(d);
+        tag=-1;
+        for(auto& m:d.pickup)if(m.active){
+            rod(m.position+m.axis*44.f,m.position,6,9,0x303941);
+            rod(m.position,m.position-m.axis*11.f,10,8,&m==d.pickup?0xfbb168:0x56dfc4);
+        }
     }
 };
 } // namespace pulso::art::scrapers

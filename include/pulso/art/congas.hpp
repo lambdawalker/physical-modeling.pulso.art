@@ -5,6 +5,7 @@
 
 namespace pulso::art::congas {
 struct Instrument {
+    PickupPose pickup[2]{};
     float r=1,h=5,belly=1.15,force=0,time=10,pos=.6,tilt=.25,dist=20,axis=20;
     float hz=249,decay=.62,pressure=0,cup=.45,span=.5;
     unsigned rgb=0xdf8836;
@@ -141,16 +142,21 @@ struct Mesh : detail::HandDrumMesh {
                 quad(dot(j,rad),dot(j+1,rad),dot(j+1,rad+.042f),dot(j,rad+.042f));
             }
         }
-        if(view.mics){
+        if(view.mics)for(auto& mic:d.pickup){
+            if(&mic!=d.pickup&&!mic.active)continue;
             tag=100+index;
             float tilt=d.axis*.0174533f;
             V mount{.46f*r,-.165f,-.96f*r};
             V capsule{.36f*r,.16f+.011f*d.dist,-.53f*r};
             V back=capsule+V{0,.32f*cosf(tilt),-.42f*sinf(tilt)};
+            if(mic.active){
+                capsule=mic.position+V{0,-h*.5f,0};
+                back=capsule+mic.axis*.45f;
+            }
             tube(mount,back,.026f,.026f,chrome);
             tube(mount,mount+V{0,.12f,.105f},.073f,.073f,0x202329);
             tube(back,capsule,.077f,.098f,0x272e35,10,.27f);
-            tube(capsule,capsule+(capsule-back)*.35f,.104f,.072f,d.mic==1?brass:0x737987,10,.52f);
+            tube(capsule,capsule+(capsule-back)*.35f,.104f,.072f,(&mic!=d.pickup?0x56dfc4:d.mic==1?brass:0x737987),10,.52f);
             tube(capsule+(capsule-back)*.35f,capsule+(capsule-back)*.40f,.072f,.005f,0x202222);
         }
         if(!capture&&view.hands&&t<.26f&&d.force>0){tag=index*12;hand(d,impact,t,Reach::Conga);}

@@ -21,6 +21,7 @@ struct Pose {
         hands[1].band=0xb94427;
     }
     Pan pan{};
+    PickupPose pickup[2]{};
 };
 
 // A point on a turned surface is shaded in camera space, then projected.
@@ -219,6 +220,12 @@ struct Mesh : detail::HandDrumMesh {
         if(!pose.threeD) return;
         cp=cosf(pose.pitch); sp=sinf(pose.pitch);
         yawC=cosf(pose.yaw); yawS=sinf(pose.yaw);
+        tag=-1;leanC=twistC=1;leanS=twistS=centerX=centerY=0;
+        scale=pose.zoom;
+        for(auto& m:pose.pickup)if(m.active){
+            wire(m.position,m.position+m.axis*42.f,7,0x3f494e,12);
+            wire(m.position-m.axis*10.f,m.position,9,&m==pose.pickup?0xfbb168:0x56dfc4,12);
+        }
         for(int h=0;h<2;++h) {
             base=tag=h*8;
             auto& d=pose.hands[h];
