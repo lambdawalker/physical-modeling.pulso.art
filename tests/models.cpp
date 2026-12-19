@@ -75,14 +75,22 @@ void drums() {
         tags = regions(mesh, camera);
         assert(tags.contains(i*12) && !tags.contains(100+i));
     }
-    mesh.capture=true;
     camera.selected=0;
+    camera.drums[0].time=10;
+    mesh.build(camera);
+    const auto idle=mesh.triangles.size();
+    camera.idleTarget=false;
+    mesh.build(camera);
+    assert(mesh.triangles.size()<idle);
+    mesh.capture=true;
     mesh.build(camera);
     std::set<int> charts;
     for(const auto& p:mesh.patches){
         for(unsigned tri:{0,3}){
             detail::ContactPoint point;
             assert(mesh.locate(p.first+tri,.25f,.5f,point)==0);
+            auto sample=mesh.sample(p,p.first+tri,.25f,.5f);
+            assert(sample.area==point.area&&sample.x==point.x&&sample.y==point.y);
             assert(point.area==p.area&&std::abs(point.x)<=1.0001f&&std::abs(point.y)<=1.0001f);
             charts.insert(point.area);
         }
@@ -144,6 +152,8 @@ int main() {
         blocks::Target t;
         for(auto& patch:mesh.patches)for(int i:{0,3}){
             int part=mesh.locate(patch.first+i,.25f,.50f,t);
+            auto sample=mesh.sample(patch,patch.first+i,.25f,.50f);
+            assert(sample.x==t.x&&sample.y==t.y);
             assert(part==patch.part&&t.enabled&&t.x>=0&&t.x<=1&&t.y>=0&&t.y<=1);
             seen.insert(part);
         }

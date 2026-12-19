@@ -53,18 +53,23 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
     struct Patch {std::size_t first;int part;Target corners[4];};
     std::vector<Patch> patches;
     int part=0;
+    // Once a caller has the patch, interpolation is constant time. The
+    // same perspective correction serves individual picks and UV overlays.
+    Target sample(const Patch& patch,std::size_t first,float u,float v)const{
+        int k=first==patch.first?1:2;
+        auto a=patch.corners[0],b=patch.corners[k],c=patch.corners[k+1];
+        // Undo the camera projection before interpolating shaft or lid coordinates.
+        auto w=[&](int j){return 1.f/(1.f-.035f*(.5f-triangles[first+j].z)/.066f);};
+        float l=(1-u-v)*w(0),m=u*w(1),n=v*w(2);
+        auto mix=[&](float x,float y,float z){
+            return std::clamp((l*x+m*y+n*z)/(l+m+n),0.f,1.f);
+        };
+        return {true,mix(a.x,b.x,c.x),mix(a.y,b.y,c.y)};
+    }
     int locate(std::size_t first,float u,float v,Target& out)const{
         for(auto& patch:patches){
             if(first!=patch.first&&first!=patch.first+3)continue;
-            int k=first==patch.first?1:2;
-            auto a=patch.corners[0],b=patch.corners[k],c=patch.corners[k+1];
-            // Undo the camera projection before interpolating shaft or lid coordinates.
-            auto w=[&](int j){return 1.f/(1.f-.035f*(.5f-triangles[first+j].z)/.066f);};
-            float l=(1-u-v)*w(0),m=u*w(1),n=v*w(2);
-            auto mix=[&](float x,float y,float z){
-                return std::clamp((l*x+m*y+n*z)/(l+m+n),0.f,1.f);
-            };
-            out={true,mix(a.x,b.x,c.x),mix(a.y,b.y,c.y)};
+            out=sample(patch,first,u,v);
             return patch.part;
         }
         return -1;

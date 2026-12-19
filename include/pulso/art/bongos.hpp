@@ -21,6 +21,7 @@ struct Pose {
     bool vibrate=true,focus=false,hands=true,mics=true;
     void resetView(){pan={};yaw=-.08f;pitch=.575f;zoom=1;}
     Pan pan{};
+    bool idleTarget=true;
 };
 
 struct Mesh : detail::HandDrumMesh {
@@ -173,7 +174,7 @@ struct Mesh : detail::HandDrumMesh {
         if(d.preview.area)target(d.preview,0x56dfc4,.105f);
         if(d.rest.area)target(d.rest,0xb492fa,.071f);
         if(d.strike.area)impact=target(d.strike,0xffb269,.065f+.12f*strike);
-        else if(!capture&&!d.preview.area&&(strike>.025f||chosen)){
+        else if(!capture&&!d.preview.area&&(strike>.025f||(chosen&&view.idleTarget))){
             float rad=(.12f+.07f*d.span+.47f*strike)*r;
             impact.y+=.082f*strike;
             for(int j=0;j<24;j++){
@@ -277,7 +278,7 @@ struct Mesh : detail::HandDrumMesh {
             marker(at,along,n.cross(along),radius,color);
         };
         tag=24;
-        if(hit>.02f||(view.selected==2&&!d.preview.area))
+        if(hit>.02f||(view.idleTarget&&view.selected==2&&!d.preview.area))
             ring(contact,normal,.095f+.26f*hit,hit>.02f?0xffd399:0x443323);
         if(d.preview.area){
             V n;

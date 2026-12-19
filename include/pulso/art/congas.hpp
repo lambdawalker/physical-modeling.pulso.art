@@ -20,6 +20,7 @@ struct Pose {
     bool vibrate=true,focus=false,hands=true,mics=true;
     void resetView(){pan={};yaw=-.08f;pitch=.47f;zoom=1;}
     Pan pan{};
+    bool idleTarget=true;
 };
 
 struct Mesh : detail::HandDrumMesh {
@@ -132,7 +133,7 @@ struct Mesh : detail::HandDrumMesh {
         if(d.preview.area)target(d.preview,0x56dfc4,.105f);
         if(d.rest.area)target(d.rest,0xb492fa,.071f);
         if(d.strike.area)impact=target(d.strike,0xffb269,.065f+.12f*strike);
-        else if(!capture&&!d.preview.area&&(strike>.025f||chosen)){
+        else if(!capture&&!d.preview.area&&(strike>.025f||(chosen&&view.idleTarget))){
             float rad=(.12f+.07f*d.span+.47f*strike)*r;
             impact.y+=.082f*strike;
             for(int j=0;j<24;j++){
