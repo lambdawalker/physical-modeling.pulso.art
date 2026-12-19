@@ -277,6 +277,7 @@ struct Mesh : detail::HandDrumMesh {
         tube({0,.16f,0},{0,.225f,0},.09f,.026f,0xbcc8cc,12);
         for(auto& m:p.pickup)if(m.active){
             V a=m.position,b=a+m.axis*.46f;
+            pickupLobe(*this,m,a,1.25f,&m!=p.pickup,[&](Vec3 v){return point(v,0u);});
             tube(b,a,.065f,.09f,0x242933);
             tube(a,a-m.axis*.11f,.10f,.075f,&m==p.pickup?0xfbb168:0x56dfc4);
         }

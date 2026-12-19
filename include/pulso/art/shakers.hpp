@@ -223,6 +223,7 @@ struct Mesh : detail::HandDrumMesh {
         tag=-1;leanC=twistC=1;leanS=twistS=centerX=centerY=0;
         scale=pose.zoom;
         for(auto& m:pose.pickup)if(m.active){
+            pickupLobe(*this,m,m.position,105.f,&m!=pose.pickup,[&](Vec3 v){return node(v,{0,1,0},0u);});
             wire(m.position,m.position+m.axis*42.f,7,0x3f494e,12);
             wire(m.position-m.axis*10.f,m.position,9,&m==pose.pickup?0xfbb168:0x56dfc4,12);
         }

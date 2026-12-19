@@ -81,3 +81,22 @@ make gallery CPPFLAGS="-isystem $gfx/vendor/bgfx/include" \
 Omit `RUNNER` on a desktop with a working display. The example writes the seven PNG files under `docs/`. It builds no audio targets.
 
 [MIT license](LICENSE)
+
+### Microphone directivity
+
+Set an active pickup's `pattern` to 1 for omnidirectional, 2 for cardioid, 3 for supercardioid or 4 for figure eight. Zero hides the overlay. Amber marks A, teal marks B and lavender marks reverse polarity. The lobe follows the capsule aim. Its radius represents relative amplitude, independent of the distance scale of the instrument.
+
+Render triangles with alpha 48 in a second blended pass with depth testing, without writing depth or updating the picking buffer. The remaining mesh stays opaque. The Common CPU and bgfx renderers implement both passes.
+
+## Version tags
+
+Run [Tag Pulso Art](.github/workflows/tag-library.yml) from main. Supply a stable tag such as `v1.2.0` and the full commit ID. The workflow tests that exact revision, checks that it belongs to main, then creates an annotated Git tag. Repeating the request for the same commit is safe. A conflicting tag fails.
+
+For commits with a `VERSION` file, use `v` followed by the version in that file. The first two tags are reserved for the commits already used in released instruments.
+
+| Tag | Commit |
+| --- | --- |
+| v1.0.0 | 5c77963632bfb932cb47a46a8427b4f267616af8 |
+| v1.1.0 | bf2be3533700ec0c02fe5fc92a7d1429d90b154c |
+
+Tag each revision once. Use a patch for fixes, a minor version for compatible additions and a major version for breaking changes. Each instrument chooses its own adoption date. The Pulso dependency workflow proposes updates through pull requests.

@@ -152,6 +152,7 @@ struct Mesh : detail::HandDrumMesh {
             V back=capsule+V{0,.32f*cosf(tilt),-.42f*sinf(tilt)};
             if(mic.active){
                 capsule=mic.position+V{0,-h*.5f,0};
+            pickupLobe(*this,mic,capsule,1.23f,&mic!=d.pickup,[&](Vec3 v){return point(v,0u);});
                 back=capsule+mic.axis*.45f;
             }
             tube(mount,back,.026f,.026f,chrome);
