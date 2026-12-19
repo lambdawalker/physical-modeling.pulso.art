@@ -20,6 +20,7 @@ struct Pose {
     bool threeD=true, sticks=true, vibrate=true;
     float yaw=-.09f, pitch=.53f, zoom=1;
     Impact hits[2];
+    detail::ContactPoint strike[2]{},preview[2]{},rest[2]{};
     void resetView() { yaw=-.09f; pitch=.53f; zoom=1; }
     Drum drums[2]={{-142,41,134,99},{144,41,125,99}};
 };
@@ -54,6 +55,7 @@ struct Mesh : detail::HandDrumMesh {
     }
     // Vertical sweeps use a studio reflection strip. Its brightest bands
     // move relative to the lugs when the camera circles the stand.
+    float shellHeight=1;
     void sweep(float lower,float upper,float r0,float r1,unsigned rgb,float a=1,float b=1) {
         constexpr int sectors=112;
         auto sample=[&](int i,float radius,float y,float gain) {
@@ -66,12 +68,23 @@ struct Mesh : detail::HandDrumMesh {
             float v=.12f+.65f*broad+.28f*soft+.14f*sinf(t);
             return point(polar(radius,angle,y),color(rgb,v*gain,(strip*86+shine*64)*gain));
         };
-        for (int i=0;i<sectors;++i)
+        for (int i=0;i<sectors;++i) {
+            if(capture){
+                bool side=tag%8==4;
+                auto v=[&](float y){
+                    // Reserve the last fifth of the rim for the rolled lip.
+                    return std::clamp(side?1+(y+.13f)/(shellHeight-.13f):
+                        y<=.018f?.8f*(y+.13f)/.148f:.8f+10*(y-.018f),0.f,1.f);
+                };
+                wrap(tag/8,side?3:2,i,sectors,v(lower),v(upper));
+            }
             quad(sample(i,r0,lower,a),sample(i+1,r0,lower,a),
                  sample(i+1,r1,upper,b),sample(i,r1,upper,b));
+        }
     }
 
     void hardware(float radius,float height,int part) {
+        shellHeight=height;
         const float r=radius;
         constexpr unsigned chrome=0xc2d3db,steel=0xa2b2bf,rubber=0x25323b;
         tag=8*part+4;
@@ -92,6 +105,7 @@ struct Mesh : detail::HandDrumMesh {
         sweep(.038f,.038f,r+.036f,r-.021f,chrome,1.45f,1.16f);
         sweep(.038f,.027f,r-.021f,r-.038f,chrome,1.4f,.38f);
         sweep(.027f,-.006f,r-.038f,r-.038f,rubber);
+        if(capture)return; // Pick the sheet behind the badge and tension rods.
         for (int i=0;i<8;++i) {
             float a=(i+.5f)*tau/8;
             V dir=polar(1,a,0);
@@ -137,6 +151,7 @@ struct Mesh : detail::HandDrumMesh {
         constexpr int sectors=80;
         constexpr float levels[]={0,.12f,.24f,.34f,.44f,.54f,.63f,.69f,.77f,.84f,.9f,.95f,.98f,1};
         std::array<Vertex,sectors+1> last{},next{};
+        float previous=0;
         for (float q:levels) {
             for (int i=0;i<=sectors;++i) {
                 float a=tau*i/sectors;
@@ -164,9 +179,18 @@ struct Mesh : detail::HandDrumMesh {
             }
             if (q>0) {
                 tag=part*8+(q<=.24f?1:q<=.69f?0:2);
-                for (int i=0;i<sectors;++i) quad(last[i],last[i+1],next[i+1],next[i]);
+                for (int i=0;i<sectors;++i) {
+                    if(capture){
+                        auto uv=[&](float radius,int j){
+                            float angle=tau*j/sectors;
+                            return UV{radius*cosf(angle),-radius*sinf(angle)};
+                        };
+                        patch(part,1,uv(previous,i),uv(previous,i+1),uv(q,i+1),uv(q,i));
+                    }
+                    quad(last[i],last[i+1],next[i+1],next[i]);
+                }
             }
-            last.swap(next);
+            previous=q;last.swap(next);
         }
     }
 
@@ -176,10 +200,31 @@ struct Mesh : detail::HandDrumMesh {
         hardware(r,height,part);
         const auto& f=p.hits[part];
         const float age=f.age;
-        const bool wall=f.stroke==4 || f.stroke==5;
+        auto actual=p.strike[part];
+        bool wall=actual.area?actual.area>1:f.stroke==4||f.stroke==5;
         float angle=1.57f-side*.58f;
         V hit=polar(f.radius*(r-.038f),angle,0);
         if (wall) hit=polar(r+(f.stroke==5?.052f:.012f),angle,f.stroke==5?-.058f:-height*.47f);
+        auto target=[&](detail::ContactPoint pt,unsigned tint,float size){
+            V pos{(r-.038f)*pt.x,.015f,-(r-.038f)*pt.y},u{1,0,0},v{0,0,1};
+            if(pt.area>1){
+                float a=tau*(.75f-pt.x);
+                bool rim=pt.area==2;
+                bool lip=rim&&pt.y>=.8f;
+                float y=rim?(lip?.047f:(pt.y-1)*.185f+.055f):-.13f-(1-pt.y)*(height-.13f);
+                pos=polar(r+(lip?.01f:rim?.055f:.018f),a,y);
+                u={-sinf(a),0,cosf(a)};
+                v=lip?polar(1,a,0):V{0,1,0};
+            }
+            marker(pos,u,v,size,tint);
+            return pos;
+        };
+        if(p.preview[part].area)target(p.preview[part],0x4ae8c7,.068f);
+        if(p.rest[part].area)target(p.rest[part],0xb492fa,.046f);
+        if(actual.area){
+            hit=target(actual,0xffb04e,.033f+.115f*age);
+            if(wall)angle=tau*(.75f-actual.x);
+        }
         float time=std::clamp(age/.32f,0.f,1.f);
         float lift=time*time*(3-2*time);
         float bounce=f.velocity*std::sin(time*tau*.5f)*.36f;
@@ -200,7 +245,7 @@ struct Mesh : detail::HandDrumMesh {
         V dir=(handle-tip).unit();
         handle=tip+dir*1.92f;
         head(p,part,r-.038f,hit,tip,handle);
-        if (p.sticks) {
+        if (p.sticks&&!capture) {
             tag=8*part+(f.stroke==7 || time>=1 ? 0 : f.stroke);
             tube(tip-dir*.024f,tip,.003f,.024f,0xf9d99c,12,.24f);
             tube(tip,handle,.024f,.029f,0xe6ad68,12,.24f);
@@ -210,7 +255,7 @@ struct Mesh : detail::HandDrumMesh {
         }
     }
     void build(const Pose& p) {
-        triangles.clear();
+        triangles.clear();patches.clear();
         ids.clear();
         if (!p.threeD) { flat(p); return; }
         ca=cosf(p.yaw); sa=sinf(p.yaw); cp=cosf(p.pitch); sp=sinf(p.pitch); fit=1;

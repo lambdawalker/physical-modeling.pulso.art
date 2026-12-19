@@ -162,6 +162,17 @@ int main() {
     player.yaw=1.36f;
     regions(pair,player);
     assert(pair.triangles.size()<count);
+    pair.capture=true;
+    pair.build(player);
+    std::set<int> areas;
+    for(auto& patch:pair.patches){
+        detail::ContactPoint point;
+        int part=pair.locate(patch.first,.25f,.5f,point);
+        assert(part==patch.part&&point.area==patch.area);
+        assert(std::abs(point.x)<=1.00001f&&std::abs(point.y)<=1.00001f);
+        areas.insert(part*3+point.area);
+    }
+    assert(areas==std::set<int>({1,2,3,4,5,6}));
     player.threeD=false;
     assert(regions(pair,player).contains(13));
     std::puts("All seven families passed geometry and hit-region checks.");
