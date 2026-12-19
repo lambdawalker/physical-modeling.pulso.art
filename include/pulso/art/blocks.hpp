@@ -6,7 +6,11 @@
 namespace pulso::art::blocks {
 // The instrument resolves its material catalog before building a frame.
 enum class Finish { Grain, Satin, Metal, Crystal, Mineral };
+// Normalized coordinates. On a rod, Y wraps around the outside with its
+// seam underneath. On a block it runs from the front to the rear of the lid.
+struct Target {bool enabled=false;float x=.5f,y=.5f;};
 struct Pose {
+    Target preview{},impact{};
     int layout=0,standType=0,mount=0,mic=0;
     bool exploded=false;
     float dent=0,asym=0;
@@ -44,6 +48,26 @@ inline void swing(Pose& p,float t,float velocity,bool muted,bool choke){
 }
 
 struct Mesh : detail::RackMesh<Mesh, Pose> {
+    bool capture=false;
+    struct Patch {std::size_t first;int part;Target corners[4];};
+    std::vector<Patch> patches;
+    int part=0;
+    int locate(std::size_t first,float u,float v,Target& out)const{
+        for(auto& patch:patches){
+            if(first!=patch.first&&first!=patch.first+3)continue;
+            int k=first==patch.first?1:2;
+            auto a=patch.corners[0],b=patch.corners[k],c=patch.corners[k+1];
+            // Undo the camera projection before interpolating shaft or lid coordinates.
+            auto w=[&](int j){return 1.f/(1.f-.035f*(.5f-triangles[first+j].z)/.066f);};
+            float l=(1-u-v)*w(0),m=u*w(1),n=v*w(2);
+            auto mix=[&](float x,float y,float z){
+                return std::clamp((l*x+m*y+n*z)/(l+m+n),0.f,1.f);
+            };
+            out={true,mix(a.x,b.x,c.x),mix(a.y,b.y,c.y)};
+            return patch.part;
+        }
+        return -1;
+    }
     Vertex point(float x,float y,float z,float,float,float,int){
         x+=offsetX;y+=offsetY;
         float c=cosf(pose.yaw),s=sinf(pose.yaw);
@@ -56,6 +80,7 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
     }
     static constexpr float micRail=-1.67f;
     void build(Pose p){
+        patches.clear();part=p.selected;
         triangles.clear();rack=p.group!=nullptr;offsetX=offsetY=0;
         if(!rack){single(p);return;}
         if(p.count<1 || p.count>int(std::size(ranges)))return;
@@ -89,7 +114,7 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
             tube({-span,top,0},{span,top,0},.038f,1);
             for(float x:{-span,span})tube({x,top-.03f,0},{x,top+.106f,0},.066f,1);
             std::size_t begin=triangles.size();
-            single(q);
+            part=b;single(q);
             ranges[b]={begin,lipBegin,lipEnd,markerBegin,markerEnd,micBegin,triangles.size(),q.body};
         }
     }
@@ -205,7 +230,7 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
         return v;
     }
     // Turn a profile around an arbitrary axis. End-grain disks and the
-    // bore are part of the mesh so both ends remain playable when rotated.
+    // bore occlude the far wall but are outside the working surface.
     void turned(Vec a,Vec b,float radius,unsigned colour,float bore=0,bool receiver=false,Finish surface=Finish::Grain){
         Vec u=(b-a).unit(),v=u.cross({0,0,1}).unit(),w=u.cross(v);
         int sides=rack?14:28;
@@ -221,8 +246,13 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
                 }
                 return finish(p,norm,colour,shade,surface);
             };
-            for(int j=0;j<sides;j++)
+            for(int j=0;j<sides;j++){
+                if(capture&&receiver&&r==1&&rr==1){
+                    auto uv=[&](float f,int n){return Target{true,(f-.016f)/.968f,float(n)/sides};};
+                    patches.push_back({triangles.size(),part,{uv(t,j),uv(tt,j),uv(tt,j+1),uv(t,j+1)}});
+                }
                 quad(make(t,r,j),make(tt,rr,j),make(tt,rr,j+1),make(t,r,j+1));
+            }
         };
         if(bore>0)join(1,bore,0,bore,.28f);
         join(0,bore,0,.82f,.77f);join(1,.82f,1,bore,.77f);
@@ -252,8 +282,19 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
                 auto normal=Vec{cosf(t)*(yy-y),-(rr-radius)*d,sinf(t)*(yy-y)}.unit();
                 return finish({x,top,z},normal,pose.paint,tint,pose.surface);
             };
-            for(int j=0;j<sides;j++)
+            for(int j=0;j<sides;j++){
+                if(capture&&y==d&&yy==d){
+                    auto uv=[&](float r,int n){
+                        float t=6.2831853f*n/sides+.19635f;
+                        auto f=[&](float v){return bowl?v:std::copysign(powf(fabsf(v),.17f),v);};
+                        float scale=.5f*r/(bowl?.68f:.93f);
+                        return Target{true,.5f+scale*f(cosf(t)),.5f-scale*f(sinf(t))};
+                    };
+                    patches.push_back({triangles.size(),part,
+                        {uv(radius,j),uv(radius,j+1),uv(rr,j+1),uv(rr,j)}});
+                }
                 quad(vertex(y,radius,j),vertex(y,radius,j+1),vertex(yy,rr,j+1),vertex(yy,rr,j));
+            }
         };
         float foot=bowl?.33f:.91f;
         layer(-d,0,-d,foot,.85f);
@@ -275,6 +316,23 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
             tube({x,d*.43f,0},{x,d+.01f,0},.035f,1);
         }
     }
+    struct Site {Vec center,normal;};
+    Site site(Target t)const{
+        const auto& p=pose;
+        float x=2*t.x-1;
+        if(p.kind<=1){
+            float a=6.2831853f*(t.y-.5f),c=cosf(a),s=sinf(a);
+            x*=.968f;
+            return {{x*p.length,c*p.depth-p.vibration*cosf(3.141593f*x),s*p.width},
+                    Vec{0,c*p.width,s*p.depth}.unit()};
+        }
+        float z=1-2*t.y,k=p.kind==4?2.f:1.f/.17f;
+        float scale=(p.kind==4?.68f:.93f)/std::max(1.f,powf(powf(fabsf(x),k)+powf(fabsf(z),k),1/k));
+        x*=scale;
+        float h=p.depth+(p.exploded?.18f:0)+p.vibration*(1-x*x)+p.asym*.04f*x*p.length
+                -.066f*p.dent*expf(-9*x*x*p.length*p.length);
+        return {{x*p.length,h,z*scale*p.width},{0,1,0}};
+    }
     void single(Pose p){
         pose=p;
         bool bar=p.kind<=1;
@@ -287,12 +345,30 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
         float x=hitX*p.length;
         float h=p.depth+(p.exploded&&!bar?.18f:0)+p.vibration*(bar?-cosf(3.14f*hitX):1-hitX*hitX);
         float z=p.kind==5?.32f*p.width:0.f;
+        Vec normal{0,1,0};
+        if(p.impact.enabled){
+            auto hit=site(p.impact);
+            x=hit.center.x;h=hit.center.y;z=hit.center.z;normal=hit.normal;
+        }
+        auto orient=[](Vec v,Vec n){return Vec{v.x,n.y*v.y-n.z*v.z,n.z*v.y+n.y*v.z};};
         markerBegin=triangles.size();
-        if((p.mode==1||p.mode==3)&&p.flash>.01f){
+        if(p.preview.enabled&&!capture){
+            auto aim=site(p.preview);
+            auto draw=[&](int j,float r){
+                float a=j*.2617994f;
+                Vec t=aim.center+orient({r*cosf(a),.014f,r*sinf(a)},aim.normal);
+                auto v=point(t.x,t.y,t.z,0,0,0,3);
+                v.color=0xffc7e052;
+                return v;
+            };
+            for(int j=0;j<24;j++)quad(draw(j,.053f),draw(j+1,.053f),draw(j+1,.089f),draw(j,.089f));
+        }
+        if(!capture&&(p.mode==1||p.mode==3)&&p.flash>.01f){
             for(int k=0;k<3;k++){
                 auto mark=[&](int j,float edge){
                     float a=j*.2617994f,r=.08f+.09f*k+p.waveAge*1.53f+edge;
-                    auto v=point(x+r*cosf(a),h+.018f+.055f*sinf(18*r-35*p.waveAge)*p.flash,z+r*sinf(a),0,0,0,3);
+                    auto q=orient({r*cosf(a),.018f+.055f*sinf(18*r-35*p.waveAge)*p.flash,r*sinf(a)},normal);
+                    auto v=point(x+q.x,h+q.y,z+q.z,0,0,0,3);
                     v.color=0xff000000u|byte(255*p.flash)|(byte((226-34*k)*p.flash)<<8)|(byte(96*p.flash)<<16);
                     return v;
                 };
@@ -300,10 +376,11 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
             }
         }
         markerEnd=triangles.size();
-        if(p.striker){
+        if(p.striker&&!capture){
             float lift=1-p.hit,rad=(bar&&p.kind==0?p.depth:.101f)*p.diameter;
-            Vec contact{x-.24f*lift+p.slide*.23f*lift,h+lift*.45f+rad,z};
+            Vec contact=Vec{x-.24f*lift+p.slide*.23f*lift,h,z}+normal*(lift*.45f+rad);
             Vec direction=Vec{.46f+.25f*p.slide,.06f+.59f*lift+.39f*p.angle,-.87f}.unit();
+            direction=orient(direction,normal);
             unsigned color=bar&&p.matchStriker?p.paint:p.strikerColor;
             if(bar){
                 Vec start=contact-direction*(.52f*p.length),end=contact+direction*(1.36f*p.length);
