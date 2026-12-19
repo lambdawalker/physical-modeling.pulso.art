@@ -57,8 +57,13 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
             if(first!=patch.first&&first!=patch.first+3)continue;
             int k=first==patch.first?1:2;
             auto a=patch.corners[0],b=patch.corners[k],c=patch.corners[k+1];
-            out={true,std::clamp(a.x+u*(b.x-a.x)+v*(c.x-a.x),0.f,1.f),
-                      std::clamp(a.y+u*(b.y-a.y)+v*(c.y-a.y),0.f,1.f)};
+            // Undo the camera projection before interpolating shaft or lid coordinates.
+            auto w=[&](int j){return 1.f/(1.f-.035f*(.5f-triangles[first+j].z)/.066f);};
+            float l=(1-u-v)*w(0),m=u*w(1),n=v*w(2);
+            auto mix=[&](float x,float y,float z){
+                return std::clamp((l*x+m*y+n*z)/(l+m+n),0.f,1.f);
+            };
+            out={true,mix(a.x,b.x,c.x),mix(a.y,b.y,c.y)};
             return patch.part;
         }
         return -1;
