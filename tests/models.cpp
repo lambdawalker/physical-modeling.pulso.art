@@ -105,7 +105,32 @@ void drums() {
     assert(mesh.triangles.empty() && mesh.ids.empty());
 }
 
+template<class Mesh,class Pose>
+void checkPan(){
+    Mesh m;
+    Pose p;
+    m.build(p);
+    auto v=m.triangles;
+    assert(!v.empty());
+    p.pan={23,-11};
+    m.build(p);
+    assert(m.triangles.size()==v.size());
+    for(std::size_t j=0;j<v.size();++j){
+        auto t=m.triangles[j];
+        assert(std::abs(t.x-v[j].x-23)<.001f&&std::abs(t.y-v[j].y+11)<.001f&&t.z==v[j].z);
+    }
+    p.resetView();
+    assert(!p.pan.x&&!p.pan.y);
+}
 int main() {
+    checkPan<congas::Mesh,congas::Pose>();
+    checkPan<bongos::Mesh,bongos::Pose>();
+    checkPan<cowbells::Mesh,cowbells::Pose>();
+    checkPan<blocks::Mesh,blocks::Pose>();
+    checkPan<timbales::Mesh,timbales::Pose>();
+    checkPan<shakers::Mesh,shakers::Pose>();
+    checkPan<scrapers::Mesh,scrapers::Pose>();
+
     rack<cowbells::Mesh, cowbells::Pose>();
     rack<blocks::Mesh, blocks::Pose>();
     {

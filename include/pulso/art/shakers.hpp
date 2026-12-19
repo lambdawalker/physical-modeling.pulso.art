@@ -14,12 +14,13 @@ struct Pose {
     Rattle hands[2]{};
     float yaw=0,pitch=.14f,zoom=1;
     bool threeD=true,motion=true;
-    void resetView() {yaw=0; pitch=.14f; zoom=1;}
+    void resetView() {pan={};yaw=0; pitch=.14f; zoom=1;}
     Pose() {
         hands[1].size=.93f;
         hands[1].finish=0x23ad9b;
         hands[1].band=0xb94427;
     }
+    Pan pan{};
 };
 
 // A point on a turned surface is shaded in camera space, then projected.
@@ -209,7 +210,11 @@ struct Mesh : detail::HandDrumMesh {
             wire(p(i),p(i+1),6,d.finish,9);
         }
     }
-    void build(const Pose& pose) {
+    void build(const Pose& pose){
+        projectFrame(pose);
+        if(pose.threeD)pose.pan.apply(triangles);
+    }
+    void projectFrame(const Pose& pose){
         triangles.clear(); ids.clear();
         if(!pose.threeD) return;
         cp=cosf(pose.pitch); sp=sinf(pose.pitch);

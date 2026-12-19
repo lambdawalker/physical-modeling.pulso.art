@@ -19,7 +19,8 @@ struct Pose {
     int count=3,selected=0,mode=0;
     float yaw=-.08f,pitch=.575f,zoom=1;
     bool vibrate=true,focus=false,hands=true,mics=true;
-    void resetView(){yaw=-.08f;pitch=.575f;zoom=1;}
+    void resetView(){pan={};yaw=-.08f;pitch=.575f;zoom=1;}
+    Pan pan{};
 };
 
 struct Mesh : detail::HandDrumMesh {
@@ -294,6 +295,10 @@ struct Mesh : detail::HandDrumMesh {
         if(view.mics)mic(d,2,{wide*.52f,.21f,-.60f},{wide*.55f,.58f,-.15f});
     }
     void build(const Pose& p){
+        projectFrame(p);
+        p.pan.apply(triangles);
+    }
+    void projectFrame(const Pose& p){
         triangles.clear();ids.clear();patches.clear();
         if(p.focus && (p.selected<0 || p.selected>=int(std::size(p.drums))))return;
         ca=cosf(p.yaw);sa=sinf(p.yaw);cp=cosf(p.pitch);sp=sinf(p.pitch);fit=1;

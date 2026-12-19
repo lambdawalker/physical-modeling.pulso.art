@@ -19,6 +19,14 @@ struct Vertex {
 };
 static_assert(sizeof(Vertex) == 16);
 
+// Logical viewport offsets apply to the final projection, so renderers,
+// hit regions and target overlays stay in the same coordinate system.
+struct Pan {
+    float x=0,y=0;
+    void apply(std::vector<Vertex>& vertices)const{
+        if(x||y)for(auto& v:vertices){v.x+=x;v.y+=y;}
+    }
+};
 struct Vec3 {
     float x, y, z;
     Vec3 operator+(Vec3 b) const { return {x+b.x, y+b.y, z+b.z}; }

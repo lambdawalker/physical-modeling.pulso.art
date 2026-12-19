@@ -21,8 +21,9 @@ struct Pose {
     float yaw=-.09f, pitch=.53f, zoom=1;
     Impact hits[2];
     detail::ContactPoint strike[2]{},preview[2]{},rest[2]{};
-    void resetView() { yaw=-.09f; pitch=.53f; zoom=1; }
+    void resetView() {pan={}; yaw=-.09f; pitch=.53f; zoom=1; }
     Drum drums[2]={{-142,41,134,99},{144,41,125,99}};
+    Pan pan{};
 };
 struct Mesh : detail::HandDrumMesh {
     void flat(const Pose& pose) {
@@ -254,7 +255,11 @@ struct Mesh : detail::HandDrumMesh {
                 tube(handle-dir*u,handle-dir*(u+.021f),.03f,.03f,0x774026,12,.2f);
         }
     }
-    void build(const Pose& p) {
+    void build(const Pose& p){
+        projectFrame(p);
+        if(p.threeD)p.pan.apply(triangles);
+    }
+    void projectFrame(const Pose& p){
         triangles.clear();patches.clear();
         ids.clear();
         if (!p.threeD) { flat(p); return; }

@@ -18,7 +18,8 @@ struct Pose {
     int count=3,selected=0,mode=0;
     float yaw=-.08f,pitch=.47f,zoom=1;
     bool vibrate=true,focus=false,hands=true,mics=true;
-    void resetView(){yaw=-.08f;pitch=.47f;zoom=1;}
+    void resetView(){pan={};yaw=-.08f;pitch=.47f;zoom=1;}
+    Pan pan{};
 };
 
 struct Mesh : detail::HandDrumMesh {
@@ -155,6 +156,10 @@ struct Mesh : detail::HandDrumMesh {
         if(!capture&&view.hands&&t<.26f&&d.force>0){tag=index*12;hand(d,impact,t,Reach::Conga);}
     }
     void build(const Pose& p){
+        projectFrame(p);
+        p.pan.apply(triangles);
+    }
+    void projectFrame(const Pose& p){
         triangles.clear();ids.clear();patches.clear();
         if(p.count<1 || p.count>int(std::size(p.drums)))return;
         if(p.focus && (p.selected<0 || p.selected>=p.count))return;
