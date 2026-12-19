@@ -149,6 +149,7 @@ struct Mesh : detail::RackMesh<Mesh, Pose> {
         int model=pose.mic;
         if(mic.active){
             capsule=mic.position;axis=mic.axis;across=mic.across;
+            pickupLobe(*this,mic,capsule,1.25f,&mic!=pose.pickup,[&](Vec3 v){return point(v.x,v.y,v.z,0,0,0,3);});
             normal=axis.cross(across);model=mic.model;
         }
         if(rack){

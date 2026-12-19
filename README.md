@@ -81,3 +81,9 @@ make gallery CPPFLAGS="-isystem $gfx/vendor/bgfx/include" \
 Omit `RUNNER` on a desktop with a working display. The example writes the seven PNG files under `docs/`. It builds no audio targets.
 
 [MIT license](LICENSE)
+
+### Microphone directivity
+
+Set an active pickup's `pattern` to 1 for omnidirectional, 2 for cardioid, 3 for supercardioid or 4 for figure eight. Zero hides the overlay. Amber marks A, teal marks B and lavender marks reverse polarity. The lobe follows the capsule aim. Its radius represents relative amplitude, independent of the distance scale of the instrument.
+
+Render triangles with alpha 48 in a second blended pass with depth testing, without writing depth or updating the picking buffer. The remaining mesh stays opaque. The Common CPU and bgfx renderers implement both passes.

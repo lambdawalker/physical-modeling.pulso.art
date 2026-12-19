@@ -7,14 +7,14 @@
 using namespace pulso::art;
 
 template<class Mesh, class Pose>
-std::set<int> regions(Mesh& mesh, const Pose& pose) {
+std::set<int> regions(Mesh& mesh, const Pose& pose, bool patterns=false) {
     mesh.build(pose);
     const auto& vertices = mesh.triangles;
     assert(!vertices.empty() && vertices.size() % 3 == 0);
     if constexpr (requires { mesh.ids; }) assert(mesh.ids.size() == vertices.size()/3);
     for (const Vertex& v : vertices) {
         assert(std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z));
-        assert((v.color >> 24) == 255);
+        assert((v.color >> 24) == 255 || (patterns && (v.color >> 24) == 48));
     }
     std::set<int> ids;
     for (std::size_t i = 0; i < vertices.size(); i += 3)
@@ -143,6 +143,15 @@ void checkMics(float offset){
     pair[1]={true,{0,0,offset},{0,0,1},{1,0,0},2};
     regions(mesh,p);
     assert(mesh.triangles.size()>initial);
+    const auto plain=mesh.triangles.size();
+    for(int pattern=1;pattern<=4;++pattern){
+        pair[0].pattern=pattern;pair[1].pattern=5-pattern;
+        regions(mesh,p,true);
+        assert(mesh.triangles.size()>plain);
+        auto overlays=std::count_if(mesh.triangles.begin(),mesh.triangles.end(),
+                                   [](auto& v){return (v.color>>24)==48;});
+        assert(size_t(overlays)==mesh.triangles.size()-plain);
+    }
 }
 
 int main() {

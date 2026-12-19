@@ -47,6 +47,7 @@ struct Mesh : detail::HandDrumMesh {
         V top=head+V{0,.46f*cosf(tilt),-.46f*sinf(tilt)};
         if(m.active){
             head=m.position+V{0,index==2?0.f:-.5f*d.h,0};
+            pickupLobe(*this,m,head,1.23f,&m!=d.pickup,[&](Vec3 v){return point(v,0u);});
             top=head+m.axis*.46f;
         }
         V axis=top-head;

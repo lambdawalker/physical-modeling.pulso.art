@@ -312,6 +312,7 @@ struct Mesh : detail::HandDrumMesh {
         tool(d);
         tag=-1;
         for(auto& m:d.pickup)if(m.active){
+            pickupLobe(*this,m,m.position,105.f,&m!=d.pickup,[&](Vec3 v){return node(v,{0,1,0},0u);});
             rod(m.position+m.axis*44.f,m.position,6,9,0x303941);
             rod(m.position,m.position-m.axis*11.f,10,8,&m==d.pickup?0xfbb168:0x56dfc4);
         }
