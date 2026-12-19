@@ -10,6 +10,8 @@ struct Instrument {
     unsigned rgb=0xdf8836;
     int lugs=4,art=0,wood=0,skin=0,mic=0;
     bool left=false;
+    detail::ContactPoint strike{},preview{},rest{};
+    float rotation=0,spread=.38f;
 };
 struct Pose {
     Instrument drums[3];
@@ -75,7 +77,10 @@ struct Mesh : detail::HandDrumMesh {
                 return point(polar(radius(u),angle,(u-1)*h),color(body,strip,
                     (.45f+u*.45f)*(47*shine(angle)+18*shine(angle-1.6f))));
             };
-            for(int j=0;j<10;j++)quad(wall(a,j),wall(b,j),wall(b,j+1),wall(a,j+1));
+            for(int j=0;j<10;j++){
+                wrap(index,3,i,n,j/10.f,(j+1)/10.f);
+                quad(wall(a,j),wall(b,j),wall(b,j+1),wall(a,j+1));
+            }
             auto inner=[&](float k,float u){return point(polar(radius(u)-.07f,k,(u-1)*h),color(body,.28));};
             quad(inner(a,0),inner(b,0),inner(b,1),inner(a,1));
         }
@@ -87,10 +92,10 @@ struct Mesh : detail::HandDrumMesh {
         band(-h-.04f,-h,foot-.067f,foot+.095f,chrome,.79,n);
         band(-h,-h+.135f,foot+.095f,foot+.095f,chrome,.98,n);
         band(-h+.135f,-h+.15f,foot+.095f,foot,chrome,1.21,n);
-        band(-.207f,-.111f,r+.057f,r+.071f,chrome,1,n);
-        band(-.111f,-.036f,r+.071f,r+.031f,chrome,1.35f,n);
-        band(-.036f,-.004f,r+.031f,r-.019f,chosen?0xfbbd71:0xbecdd1,.52f,n);
-        band(-.013f,.009f,r-.005f,r,0xe6be8a,.55f,n);
+        band(-.207f,-.111f,r+.057f,r+.071f,chrome,1,n,index);
+        band(-.111f,-.036f,r+.071f,r+.031f,chrome,1.35f,n,index);
+        band(-.036f,-.004f,r+.031f,r-.019f,chosen?0xfbbd71:0xbecdd1,.52f,n,index);
+        band(-.013f,.009f,r-.005f,r,0xe6be8a,.55f,n,index);
         for(int j=0;j<d.lugs;j++){
             float theta=tau*(j+.5f)/d.lugs;
             V a=polar(r+.125f,theta,-.135f),b=polar(foot+.139f,theta,-h+.075f);
@@ -112,6 +117,12 @@ struct Mesh : detail::HandDrumMesh {
         }
         // Thin tensioned head, hit-dependent travel and damped radial motion.
         float dx=d.pos*(d.left?-.45f:.45f),dz=d.pos*.89f;
+        if(d.strike.area==1){dx=d.strike.x;dz=-d.strike.y;}
+        else if(d.strike.area){
+            float a=tau*(.75f-d.strike.x);
+            dx=cosf(a);dz=sinf(a);
+            if(d.strike.area==3)strike*=.16f;
+        }
         int rings=strike>.004f?21:14;
         auto head=[&](int j,int i){
             float u=float(j)/rings,angle=tau*i/n;
@@ -132,13 +143,36 @@ struct Mesh : detail::HandDrumMesh {
             tag=index*12+(j<=rings*.38?4:j>=rings*.91?8:0);
             for(int i=0;i<=n;i++){
                 row[i]=head(j,i);
-                if(j&&i)quad(prev[i-1],prev[i],row[i],row[i-1]);
+                if(j&&i){
+                    if(capture){
+                        auto uv=[&](int ring,int k){
+                            float radius=float(ring)/rings;
+                            return UV{radius*cosf(tau*k/n),-radius*sinf(tau*k/n)};
+                        };
+                        patch(index,1,uv(j-1,i-1),uv(j-1,i),uv(j,i),uv(j,i-1));
+                    }
+                    quad(prev[i-1],prev[i],row[i],row[i-1]);
+                }
             }
             prev=row;
         }
         tag=index*12;
         V impact{r*dx,.036f,r*dz};
-        if(strike>.025f||chosen){
+        auto target=[&](detail::ContactPoint p,unsigned rgb,float size){
+            V center{r*p.x,.046f,-r*p.y},u{1,0,0},v{0,0,1};
+            if(p.area>1){
+                float a=tau*(.75f-p.x);
+                float y=p.area==2?(p.y-1)*.21f:(p.y-1)*h;
+                center=polar(p.area==2?r+.081f:radius(p.y)+.034f,a,y);
+                u={-sinf(a),0,cosf(a)};v={0,1,0};
+            }
+            marker(center,u,v,size,rgb);
+            return center;
+        };
+        if(d.preview.area)target(d.preview,0x56dfc4,.105f);
+        if(d.rest.area)target(d.rest,0xb492fa,.071f);
+        if(d.strike.area)impact=target(d.strike,0xffb269,.065f+.12f*strike);
+        else if(!capture&&!d.preview.area&&(strike>.025f||chosen)){
             float rad=(.12f+.07f*d.span+.47f*strike)*r;
             impact.y+=.082f*strike;
             for(int j=0;j<24;j++){
@@ -148,7 +182,7 @@ struct Mesh : detail::HandDrumMesh {
             }
         }
         if(view.mics)mic(d,index,polar(r+.04f,-1.23f,-.15f),{.26f*r,.04f,-.45f*r});
-        if(view.hands&&t<.26f&&d.force>0){tag=index*12;hand(d,impact,t,Reach::Bongo);}
+        if(!capture&&view.hands&&t<.26f&&d.force>0){tag=index*12;hand(d,impact,t,Reach::Bongo);}
     }
     void bell(const Pose& view){
         auto& d=view.drums[2];
@@ -172,6 +206,15 @@ struct Mesh : detail::HandDrumMesh {
             tag=24+(j<5?4:j<12?3:j==15?8:0);
             for(int k=0;k<count;k++){
                 float a=tau*k/count,b=tau*(k+1)/count;
+                // The folded corner is a separate chart between the top
+                // and the left wall. Increasing X walks from side to top.
+                auto chart=[&](float lo,float hi){
+                    if(!capture||k<8||k>=28)return;
+                    int area=k<16?1:k<20?2:3;
+                    float end=area==1?16:area==2?20:28,n=area==2?4:8;
+                    float x=(end-k)/n,next=(end-k-1)/n;
+                    patch(2,area,{x,1-lo},{next,1-lo},{next,1-hi},{x,1-hi});
+                };
                 for(float inside:{0.f,.041f}){
                     auto node=[&](float pos,float ang){
                         float shade=inside?.048f+.24f*pos*pos*pos:.70f+.19f*sinf(ang)+.22f*cosf(ang);
@@ -183,44 +226,67 @@ struct Mesh : detail::HandDrumMesh {
                         float shine=inside?0:63*powf(std::abs(cosf(ang-.55f)),14);
                         return point(wall(pos,ang,inside),color(body,shade,shine+18*hit));
                     };
+                    if(!inside)chart(u,v);
                     quad(node(u,a),node(u,b),node(v,b),node(v,a));
                 }
                 if(j==15){
                     auto edge=[&](float theta,float inner){return point(wall(1,theta,inner),color(0xe7ca92,.95f));};
+                    chart(1,1);
                     quad(edge(a,0),edge(b,0),edge(b,.041f),edge(a,.041f));
                 }
                 if(j==0)quad(point(wall(0,a,0),color(body,.4f)),point(wall(0,b,0),color(body,.5f)),
                             point(center(0),color(body,.2f)),point(center(0),color(body,.2f)));
             }
         }
-        // A soldered seam down each side and a rolled metal lip.
-        for(int side:{-1,1}){
-            float angle=side>0?0:tau*.5f;
-            for(int j=0;j<8;j++)
-                tube(wall(j/8.f,angle,0),wall((j+1)/8.f,angle,0),.015f,.015f,0x6d4b38,6,.55f);
+        // Pick the underlying sheet through the thin solder and lip trim.
+        if(!capture){
+            // A soldered seam down each side and a rolled metal lip.
+            for(int side:{-1,1}){
+                float angle=side>0?0:tau*.5f;
+                for(int j=0;j<8;j++)
+                    tube(wall(j/8.f,angle,0),wall((j+1)/8.f,angle,0),.015f,.015f,0x6d4b38,6,.55f);
+            }
+            tag=32;
+            for(int j=0;j<count;j++)
+                tube(wall(1,tau*j/count,0),wall(1,tau*(j+1)/count,0),.019f,.019f,0xb5935e,6,.45f);
         }
-        tag=32;
-        for(int j=0;j<count;j++)
-            tube(wall(1,tau*j/count,0),wall(1,tau*(j+1)/count,0),.019f,.019f,0xb5935e,6,.45f);
         tag=28;
         for(int j=0;j<20;j++){
             auto loop=[&](int i){float a=tau*i/20;return center(0)+V{.18f*cosf(a),.12f,-.10f+.17f*sinf(a)};};
             tube(loop(j),loop(j+1),.033f,.033f,body,8,.5f);
         }
-        V contact=center(d.pos)+V{0,depth(d.pos)+.034f,0};
+        // Interpolate the same profile strips as the mesh, including the
+        // flat part of each superellipse where angles are nonuniform.
+        auto target=[&](detail::ContactPoint p,V& normal){
+            float k=p.area==1?16-8*p.x:p.area==2?20-4*p.x:28-8*p.x;
+            float pos=1-p.y;
+            auto sample=[&](float index,float u){
+                int i=int(index);
+                return wall(u,tau*i/count,0)*(i+1-index)+wall(u,tau*(i+1)/count,0)*(index-i);
+            };
+            V width=sample(k+.1f,pos)-sample(k-.1f,pos);
+            V length=sample(k,std::min(1.f,pos+.01f))-sample(k,std::max(0.f,pos-.01f));
+            normal=width.cross(length).unit();
+            return sample(k,pos)+normal*.034f;
+        };
+        V normal{0,1,0};
+        V contact=d.strike.area?target(d.strike,normal):center(d.pos)+V{0,depth(d.pos)+.034f,0};
+        auto ring=[&](V at,V n,float radius,unsigned color){
+            V along=n.cross({0,0,1}).unit();
+            marker(at,along,n.cross(along),radius,color);
+        };
         tag=24;
-        if(hit>.02f||view.selected==2){
-            for(int j=0;j<24;j++){
-                auto ring=[&](int n,float r){
-                    V v=polar(r,tau*n/24,0);v.y=-v.z*.31f;
-                    return point(contact+v,color(hit>.02f?0xffd399:0x443323,1));};
-                float radius=.095f+.26f*hit;
-                quad(ring(j,radius),ring(j+1,radius),ring(j+1,radius+.028f),ring(j,radius+.028f));
-            }
+        if(hit>.02f||(view.selected==2&&!d.preview.area))
+            ring(contact,normal,.095f+.26f*hit,hit>.02f?0xffd399:0x443323);
+        if(d.preview.area){
+            V n;
+            V at=target(d.preview,n);
+            ring(at,n,.086f,0x3cfae0);
         }
-        if(view.hands&&t<.32f&&d.force>0&&d.art!=9){
+        if(!capture&&view.hands&&t<.32f&&d.force>0&&d.art!=9){
             float lift=std::min(1.f,std::abs(t-.022f)*7);
-            V tip=contact+V{0,.072f+.7f*lift,0},dir{d.left?-.5f:.5f,.37f+.33f*d.tilt,.81f};
+            V tip=contact+normal*(.072f+.7f*lift);
+            V dir=normal.cross({0,0,1}).unit()*(d.left?-.5f:.5f)+normal*(.37f+.33f*d.tilt)+V{0,0,.81f};
             tube(tip,tip+dir*1.7f,.055f,.082f,0xb77842);
             tube(tip+dir*1.45f,tip+dir*1.85f,.084f,.084f,0x4b2b23);
             tube(tip-dir*.071f,tip+dir*.09f,.028f,.071f,0xf6bf73);
@@ -228,7 +294,7 @@ struct Mesh : detail::HandDrumMesh {
         if(view.mics)mic(d,2,{wide*.52f,.21f,-.60f},{wide*.55f,.58f,-.15f});
     }
     void build(const Pose& p){
-        triangles.clear();ids.clear();
+        triangles.clear();ids.clear();patches.clear();
         if(p.focus && (p.selected<0 || p.selected>=int(std::size(p.drums))))return;
         ca=cosf(p.yaw);sa=sinf(p.yaw);cp=cosf(p.pitch);sp=sinf(p.pitch);fit=1;
         offset={0,0,0};

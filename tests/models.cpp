@@ -75,6 +75,31 @@ void drums() {
         tags = regions(mesh, camera);
         assert(tags.contains(i*12) && !tags.contains(100+i));
     }
+    mesh.capture=true;
+    camera.selected=0;
+    mesh.build(camera);
+    std::set<int> charts;
+    for(const auto& p:mesh.patches){
+        for(unsigned tri:{0,3}){
+            detail::ContactPoint point;
+            assert(mesh.locate(p.first+tri,.25f,.5f,point)==0);
+            assert(point.area==p.area&&std::abs(point.x)<=1.0001f&&std::abs(point.y)<=1.0001f);
+            charts.insert(point.area);
+        }
+    }
+    assert(charts==std::set<int>({1,2,3}));
+    if(camera.count==3){
+        camera.selected=2;
+        mesh.build(camera);
+        charts.clear();
+        for(const auto& p:mesh.patches){
+            detail::ContactPoint point;
+            assert(mesh.locate(p.first,.25f,.5f,point)==2);
+            assert(point.area==p.area&&point.x>=0&&point.x<=1&&point.y>=0&&point.y<=1);
+            charts.insert(point.area);
+        }
+        assert(charts==std::set<int>({1,2,3}));
+    }
     camera.selected = camera.count;
     mesh.build(camera);
     assert(mesh.triangles.empty() && mesh.ids.empty());
